@@ -264,10 +264,9 @@ function createHttpServer({
         }
         const pathname = urlObj.pathname;
 
-        if (pathname === '/favicon.ico' && (req.method === 'GET' || req.method === 'HEAD')) {
-            res.writeHead(204);
-            res.end();
-            return;
+        if ((pathname === '/favicon.ico' || pathname === '/favicon.svg' || pathname === '/apple-touch-icon.png')
+            && (req.method === 'GET' || req.method === 'HEAD')) {
+            return serveStaticFile(req, res, pathname.slice(1));
         }
 
         if (pathname === '/ping' && (req.method === 'GET' || req.method === 'HEAD')) {
