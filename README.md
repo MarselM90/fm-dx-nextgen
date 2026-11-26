@@ -1,101 +1,118 @@
-# FM-DX // NEXTGEN (`v0.6.0-beta.2`) — Ghid Complet de Instalare și Utilizare
+# FM-DX // NEXTGEN (`v0.6.0-beta.2`)
 
-> Limbă / Language: **Română** | [English](README.md)
+[![Release](https://img.shields.io/github/v/release/MarselM90/fm-dx-nextgen?include_prereleases&style=flat-square&color=00d4ff)](https://github.com/MarselM90/fm-dx-nextgen/releases)
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-28f78d?style=flat-square)](LICENSE)
+[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D18-38f5ff?style=flat-square)](https://nodejs.org)
+[![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20RPi%20%7C%20Windows%20%7C%20macOS-1e90ff?style=flat-square)](#3-step-by-step-installation-on-linux--armbian--raspberry-pi)
+[![Tuner](https://img.shields.io/badge/Tuner-TEF6686%20%2B%20DAB%2B-ffb703?style=flat-square)](#1-key-features--whats-new-v060-beta2)
 
-**FM-DX // NEXTGEN** este un webserver modern, rapid și independent pentru recepția radio **FM DX (TEF668x)** și **DAB+ (RTL-SDR / AbracaDABra)** direct din browser, pe PC sau telefon. Funcționează 100% **offline-first** (fonturi locale, decodor audio Opus WASM local, logo-uri locale, bază TX locală), fără plugin-uri externe și pe orice platformă (**Windows, Linux, Armbian, Raspberry Pi, LibreELEC, macOS**).
+> Language / Limba: **English** | [Romana](README.ro.md) · Ready-to-run downloads & ESP32 firmware: **[GitHub Releases (`v0.6.0-beta.2`)](https://github.com/MarselM90/fm-dx-nextgen/releases/tag/v0.6.0-beta.2)**
 
----
-
-## 1. Noutăți și Funcții Principale (`v0.6.0-beta.2`)
-
-- **Panou 100% real `DX TELEMETRY & AUDIO ANALYZER` (3 moduri: `SPLIT VIEW`, `RF DX`, `AUDIO FFT`):**
-  - Citește direct datele hardware din registrii NXP TEF668x (cu firmware-ul companion **Konrad MOD v2** activ $\rightarrow$ badge verde **`TEF668x · HW`**): **IF Carrier Offset** (`-12..+12 kHz`), **FM Modulation / Deviation** (`0..100 kHz` + marcaj `75 kHz` + peak-hold), **Live IF Bandwidth** real (`56–311 kHz`), **RF AGC** separat pe `IN` / `FB`, **DSP Engine** (**Stereo Blend %**, **HighCut %**, **SoftMute %**, **StHiBlend %**), evoluție 60s **Multipath (WAM) + Dynamic IF Filter + RDS ERR** și erorile hardware pe fiecare bloc **RDS (`A / B / C / D`)**.
-  - Compatibil 100% și cu firmware-uri TEF668x / XDR-GTK standard (comută automat curat în modul **`TEF668x · STD`** fără valori inventate).
-- **3 stiluri interactive pentru analizorul Audio 48 kHz (Click-to-Switch direct pe grafic):**
-  1. **`1/3 · RTA 31-BAND LED`** — 31 benzi ISO 1/3 octavă (`20 Hz – 16 kHz`), bare LED segmentate + peak-hold alb plutitor.
-  2. **`2/3 · PRO FFT CURVE`** — curbă logaritmică fină cu anvelopă albă punctată de peak-hold, marcaj `FM 15k` și afișaj live al frecvenței dominante (`PK`).
-  3. **`3/3 · STEREO SCOPE`** — osciloscop stereo real 48 kHz PCM declanșat pe zero-crossing (`L` cyan, `R` verde) cu grilă `±1.0 CLIP`.
-  - Include și **Stereo Phase Goniometer (`L/R/+M/-S`)** + **Phase Correlation (`-1..+1`)** reale din fluxul stereo (Opus & MP3).
-- **Audio Input Level & Hardware Mixer live din `Admin -> 03 Audio & DAB+` (fără `alsamixer` în consolă):**
-  - Mini VU-meter L/R în timp real (20 Hz, `dBFS` + LED `CLIP`).
-  - **TEF668x Hardware Output (`Y0–Y100`, implicit `100` / `0.0 dB`)** — reglaj direct pe DAC-ul tunerului.
-  - **Digital Input Trim (`-12.0 .. +18.0 dB`)** aplicat live pe PCM cu soft-limiter anti-clipping (cross-platform, ideal pentru plăci USB cu ADC fix precum TI PCM2902 sau Windows).
-  - **Linux ALSA Hardware Capture Mixer (`amixer`)** — detectează automat `Capture Source` și `Capture Gain (%/dB)` pe plăci compatibile (ex. C-Media CM106), aplică live fără întreruperea audio și reaplică automat setările la fiecare pornire/reboot.
-- **Spectru RF Wideband + Thermal Waterfall**, matrice **RDS AF / EON + DI LEDs**, cockpit **DAB+**, **Tune Password Lock**, **Visitor Time Limit**, **IP Banlist** și interfață bilingvă **EN / RO** cu mod mobil **SIMPLU / PRO**.
+**FM-DX // NEXTGEN** is a fast, standalone, modern Cyber-SDR webserver for **FM DX (NXP TEF6686)** and **DAB+ (RTL-SDR / AbracaDABra)** radio reception directly in your browser on desktop or mobile. It is 100% **offline-first** (bundled local fonts, local Opus WASM audio decoder, local station logos, local TX database), plugin-free, and cross-platform (**Linux, Armbian, Raspberry Pi, LibreELEC, Windows, macOS**).
 
 ---
 
-## 2. Cerinte Hardware și Software
+## Live Screenshots (Real TEF6686 Hardware + 48 kHz Opus Audio)
+
+### Split View — TEF6686 Hardware Strip + 31-Band Audio RTA + Multipath/BW Trace + Stereo Phase
+![FM-DX NextGen Split View](docs/screenshots/cockpit-split-view.png)
+
+### RF DX Mode — Carrier Offset, FM Deviation, Multipath & Dynamic IF Filter, DSP Engine & RDS Blocks
+![FM-DX NextGen RF DX Hardware Telemetry](docs/screenshots/cockpit-rf-dx.png)
+
+### Audio Analyzer Mode — Click-to-Switch Real 48 kHz Audio RTA / FFT Curve / Stereo Scope + Goniometer
+![FM-DX NextGen Audio RTA and Stereo Phase Goniometer](docs/screenshots/cockpit-audio-rta.png)
+
+---
+
+## 1. Key Features & What's New (`v0.6.0-beta.2`)
+
+- **100% Real `DX TELEMETRY & AUDIO ANALYZER` Panel (3 View Modes: `SPLIT VIEW`, `RF DX`, `AUDIO FFT`):**
+  - Reads live hardware registers directly from NXP TEF6686 silicon (when paired with companion **[Konrad MOD v2](firmware/FM-DX-Tuner-Konrad-Mod-v2/)** firmware -> green **`100% REAL · TEF6686`** / **`KONRAD MOD · LIVE`** badge): **IF Carrier Offset** (`-12..+12 kHz`), **FM Modulation / Deviation** (`0..100 kHz` LED meter + `75 kHz` guide + peak hold), true **Live IF Bandwidth** (`56–311 kHz`), split **RF AGC** (`IN` / `FB`), **DSP Engine** (**Stereo Blend %**, **HighCut %**, **SoftMute %**, **StHiBlend %**), 60-second **Multipath (WAM) + Dynamic IF Filter + RDS ERR** trace, and real 2-bit per-block **RDS Block Errors (`A / B / C / D`)**.
+  - 100% backward-compatible with stock TEF6686 / XDR-GTK firmwares (automatically falls back cleanly to **`TEF6686 · STD`** mode with zero fabricated data).
+- **3 Click-to-Switch Real 48 kHz Audio Visualizers (click directly on the graph to cycle):**
+  1. **`1/3 · RTA 31-BAND LED`** — 31 ISO 1/3-octave bands (`20 Hz – 16 kHz`), segmented broadcast LED columns + floating white peak-hold caps.
+  2. **`2/3 · PRO FFT CURVE`** — high-resolution logarithmic FFT spectrum with white dotted peak envelope, `FM 15k` broadcast cutoff guide, and live dominant peak (`PK`) readout.
+  3. **`3/3 · STEREO SCOPE`** — zero-crossing triggered real 48 kHz L/R stereo PCM oscilloscope (`L` cyan, `R` phosphor green) with `±1.0 CLIP` graticule.
+  - Paired with a real **Stereo Phase Goniometer (`L/R/+M/-S`)** and true Pearson **Phase Correlation (`-1..+1`)** on both Opus and MP3 streams.
+- **Live Audio Input Level & Hardware Mixer in `Admin -> 03 Audio & DAB+` (no `alsamixer` SSH needed):**
+  - Real-time 20 Hz L/R mini VU-meter (`dBFS` readout + `CLIP` LED).
+  - **TEF6686 Hardware Output (`Y0–Y100`, default `100` / `0.0 dB`)** — adjusts the TEF6686 DAC level live without restart.
+  - **Digital Input Trim (`-12.0 .. +18.0 dB`)** applied live on PCM with broadcast soft-limiter anti-clipping (cross-platform; ideal for fixed-ADC USB cards like TI PCM2902, Windows, and macOS).
+  - **Linux ALSA Hardware Capture Mixer (`amixer`)** — auto-detects `Capture Source` and `Capture Gain (%/dB)` on supported cards (e.g., C-Media CM106), applies live with zero audio drop, and auto-reapplies saved levels on every server startup/reboot.
+- **Wideband RF Spectrum + Thermal Waterfall**, **RDS AF / EON Matrix + DI LEDs**, **DAB+ Cockpit**, **Tune Password Lock**, **Visitor Time Limit**, **IP Banlist**, bilingual **EN / RO** UI, and **SIMPLE / PRO** mobile layout.
+
+---
+
+## 2. Hardware & Software Requirements
 
 ### Hardware
-- **Calculator / mini-PC / TV-box:** Windows 10/11, Linux (Ubuntu, Debian, Armbian, LibreELEC) sau **Raspberry Pi** (3 / 4 / 5).
-- **Tuner FM TEF668x** (TEF6686 v102/v205, TEF6687 v205 etc.) conectat prin USB (ESP32 / Arduino / STM32) sau în rețea prin `xdrd`.
-- **Intrare audio** (placă de sunet USB precum TI PCM2902, C-Media CM106 sau Line-In) conectată la ieșirea audio a tunerului TEF668x.
-- *(Opțional, pentru DAB+)* **Stick USB RTL-SDR** (RTL2832U / R820T2 / Blog V3/V4) + binar **AbracaDABra (`--cli`)**.
+- **Computer / mini-PC / SBC:** Linux (Ubuntu, Debian, Armbian, LibreELEC), **Raspberry Pi** (3 / 4 / 5), Windows 10/11, or macOS.
+- **TEF6686 FM tuner** connected via USB (ESP32 / Arduino / STM32) or over the network via `xdrd`.
+- **Audio capture input** (USB sound card such as TI PCM2902, C-Media CM106, or Line-In) wired from your TEF6686 audio output.
+- *(Optional, for DAB+)* **RTL-SDR USB stick** (RTL2832U / R820T2 / Blog V3/V4) + **AbracaDABra (`--cli`)**.
 
 ### Software
-- **Node.js 18 sau mai nou** (recomandat **Node.js 20 LTS** sau **22 LTS** de pe https://nodejs.org).
-- **FFmpeg** (pentru streaming Opus cu latență minimă și fallback MP3; `npm install` descarcă opțional `ffmpeg-static`, iar pe Linux/RPi recomandăm instalarea pachetului de sistem `ffmpeg`).
-- Pe Linux: **`alsa-utils`** (`arecord` + `amixer` pentru captura PCM cu latență redusă și mixerul hardware ALSA).
+- **Node.js 18 or newer** (**Node.js 20 LTS** or **22 LTS** recommended from https://nodejs.org).
+- **FFmpeg** (for low-latency Opus streaming and MP3 fallback; `npm install` optionally fetches `ffmpeg-static`, and installing the system `ffmpeg` package is recommended on Linux/RPi).
+- On Linux: **`alsa-utils`** (`arecord` + `amixer` for low-latency PCM capture and the built-in ALSA Hardware Capture Mixer).
 
 ---
 
-## 3. Instalare pas cu pas pe Linux / Armbian / Raspberry Pi
+## 3. Step-by-Step Installation on Linux / Armbian / Raspberry Pi
 
-1. **Instalează Node.js, FFmpeg și utilitarele ALSA:**
+1. **Install Node.js, FFmpeg, and ALSA utilities:**
    ```bash
    sudo apt update
-   sudo apt install -y nodejs npm ffmpeg alsa-utils
+   sudo apt install -y git nodejs npm ffmpeg alsa-utils
    node -v
    ```
-   *(Verifică să ai cel puțin `v18.x`; dacă distribuția are o versiune mai veche, instalează Node 20 LTS de pe https://nodejs.org sau NodeSource.)*
+   *(Verify Node is `>= v18`; if your distro provides an older version, install Node 20 LTS from https://nodejs.org or NodeSource.)*
 
-2. **Acordă permisiuni pentru portul USB serial și audio** *(necesar când rulezi ca user normal, nu `root`)*:
+2. **Grant USB serial and audio permissions** *(if running as a non-root user)*:
    ```bash
    sudo usermod -aG dialout,audio $USER
    ```
-   Fă **logout/login** sau `sudo reboot` ca permisiunile pe `/dev/ttyUSB0` să intre în vigoare.
+   Log out and back in (or `sudo reboot`) so `/dev/ttyUSB0` permissions apply.
 
-3. **Dacă ai un webserver FM-DX vechi pe același port (ex. `8080`):**
-   Oprește-l și dezactivează-l la boot înainte să pornești NextGen:
+3. **If migrating from an older FM-DX Webserver on the same port (e.g., `8080`):**
    ```bash
    sudo systemctl disable --now fmdx.service
    ```
 
-4. **Copiază fișierele și instalează dependențele:**
+4. **Clone the repository (or extract the Release ZIP) and install dependencies:**
    ```bash
-   mkdir -p ~/fm-dx-nextgen
-   # Copiază conținutul folderului FM-DX-NextGen-v0.6.0-beta.2 în ~/fm-dx-nextgen
-   cd ~/fm-dx-nextgen
+   git clone https://github.com/MarselM90/fm-dx-nextgen.git
+   cd fm-dx-nextgen
    npm install --omit=dev
    ```
 
-5. **Prima pornire și configurare din browser:**
+5. **Initial run & browser setup:**
    ```bash
    node index.js
    ```
-   - Notează codul **SETUP PIN** din 8 caractere afișat în terminal.
-   - Deschide browserul la `http://<IP-Linux>:8090/` și parcurge Setup Wizard (secțiunea 5).
+   - Note the 8-character **SETUP PIN** printed in the terminal.
+   - Open `http://<Linux-IP>:8090/` in your browser and complete the Setup Wizard (Section 5).
 
-6. **Rulare permanentă automată la pornire / reboot (`systemd`):**
-   După ce salvezi configurația în Setup Wizard, oprește procesul manual cu `Ctrl+C` și creează serviciul:
+6. **Permanent background auto-start on boot / reboot (`systemd`):**
+   After saving the Setup Wizard, stop the foreground process with `Ctrl+C` and create a service unit:
    ```bash
    sudo nano /etc/systemd/system/fmdx-nextgen.service
    ```
-   Lipește conținutul (înlocuiește `pi` și `/home/pi` cu numele tău de utilizator Linux dacă diferă și verifică calea `node` cu `which node`):
+   Paste the following (adjust `User`, `WorkingDirectory`, and the `node` path from `which node`):
    ```ini
    [Unit]
-   Description=FM-DX NextGen Webserver (TEF668x HW Telemetry)
+   Description=FM-DX NextGen Webserver (TEF6686 HW Telemetry)
    After=network-online.target sound.target
    Wants=network-online.target
 
    [Service]
    Type=simple
-   User=pi
-   WorkingDirectory=/home/pi/fm-dx-nextgen
+   User=root
+   WorkingDirectory=/root/fm-dx-nextgen
    Environment=NODE_ENV=production
    Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-   ExecStart=/usr/bin/node /home/pi/fm-dx-nextgen/index.js
+   ExecStart=/usr/local/bin/node /root/fm-dx-nextgen/index.js
    Restart=always
    RestartSec=3
    KillSignal=SIGTERM
@@ -107,95 +124,102 @@
    [Install]
    WantedBy=multi-user.target
    ```
-   *(Notă: Pe distribuții embedded minimale care folosesc doar `root`, setează `User=root`, `WorkingDirectory=/root/fm-dx-nextgen` și `ExecStart=/usr/local/bin/node /root/fm-dx-nextgen/index.js`.)*
+   *(On Raspberry Pi / Debian as a standard user, use e.g. `User=pi`, `WorkingDirectory=/home/pi/fm-dx-nextgen`, `ExecStart=/usr/bin/node /home/pi/fm-dx-nextgen/index.js`.)*
 
-   Activează și pornește serviciul:
+   Enable and start the service:
    ```bash
    sudo systemctl daemon-reload
    sudo systemctl enable --now fmdx-nextgen.service
    sudo systemctl status fmdx-nextgen.service
    ```
-   Log live oricând:
+   View live logs anytime:
    ```bash
    journalctl -u fmdx-nextgen.service -f
    ```
 
 ---
 
-## 4. Instalare pas cu pas pe Windows
+## 4. Step-by-Step Installation on Windows
 
-1. **Instalează Node.js LTS** de pe https://nodejs.org (lasă bifat *Add to PATH*).
-2. **Driver USB-Serial (dacă portul COM nu apare în Device Manager):**
-   - Pentru plăci ESP32 cu **CP2102**: descarcă driverul oficial Silicon Labs `CP210x_Universal_Windows_Driver.zip`, dezarhivează și fă click dreapta pe `silabser.inf` $\rightarrow$ **Install**.
-   - Pentru plăci cu **CH340**: instalează driverul WCH `CH341SER`.
-3. **Copiază folderul și instalează dependențele:**
+1. **Install Node.js LTS** from https://nodejs.org (keep *Add to PATH* enabled).
+2. **USB-Serial driver (if no COM port appears in Device Manager):**
+   - For **CP2102** ESP32 boards: download Silicon Labs `CP210x_Universal_Windows_Driver.zip`, extract it, right-click `silabser.inf` -> **Install**.
+   - For **CH340** boards: install the WCH `CH341SER` driver.
+3. **Download `FM-DX-NextGen-v0.6.0-beta.2.zip` from [Releases](https://github.com/MarselM90/fm-dx-nextgen/releases)** (or `git clone`), extract to `C:\fm-dx-nextgen\`, and install dependencies:
    ```powershell
    cd C:\fm-dx-nextgen
    npm install
    ```
-   *(Opțional, pentru `ffmpeg` global în Windows: `winget install Gyan.FFmpeg` și redeschide terminalul.)*
-4. **Porneste serverul:**
+   *(Optional global FFmpeg on Windows: `winget install Gyan.FFmpeg`, then reopen your terminal.)*
+4. **Start the server:**
    ```powershell
    node .
    ```
-5. Deschide browserul la **`http://localhost:8090/`** și introdu codul **SETUP PIN** afișat în terminal.
+5. Open **`http://localhost:8090/`** in your browser and enter the **SETUP PIN** shown in the console.
 
 ---
 
-## 5. Configurare Inițială și Panoul Admin
+## 5. First-Time Setup & Admin Console
 
-### 5.1. Setup Wizard (la prima pornire)
-1. Introdu codul **SETUP PIN** și apasă **Verify PIN & Detect Hardware** — serverul detectează automat porturile seriale, plăcile audio și stick-urile RTL-SDR.
-2. **Parola Admin:** minim 8 caractere (salvată exclusiv ca hash `scrypt` în `data/config.json`, niciodată în clar).
-3. **Portul serverului:** implicit `8090` (poți alege orice port liber între `1024` și `65535`, ex. `8080` sau `8095`).
-4. **Tuner FM (TEF668x):** selectează **Direct USB Serial**, portul detectat (`COMx` pe Windows, `/dev/ttyUSB0` pe Linux) și `115200 baud`.
-5. **Placa Audio:** alege intrarea audio a tunerului (pe Linux ex. `hw:CODEC` sau `hw:Device`; pe Windows numele DirectShow) și bitrate Opus **256–320 kbps**.
-6. Apasă **Save Configuration & Launch FM-DX NextGen**.
+### 5.1. Setup Wizard (First Run)
+1. Enter the **SETUP PIN** from the terminal and click **Verify PIN & Detect Hardware** — automatically detects serial ports, audio capture devices, and RTL-SDR USB sticks.
+2. **Admin Password:** minimum 8 characters (stored strictly as a `scrypt` hash in `data/config.json`, never plaintext).
+3. **Server Port:** default `8090` (any free port `1024–65535`, e.g., `8080` or `8095`).
+4. **FM Tuner (TEF6686):** choose **Direct USB Serial**, select your port (`COMx` on Windows, `/dev/ttyUSB0` on Linux), and `115200 baud`.
+5. **Audio Device:** pick the capture device wired to your TEF6686 (`hw:CODEC` / `hw:Device` on Linux, DirectShow name on Windows) and Opus bitrate **256–320 kbps**.
+6. Click **Save Configuration & Launch FM-DX NextGen**.
 
-### 5.2. Consola Admin (5 taburi live)
-Apasă **Admin** în dreapta-sus și autentifică-te:
-- **01 Dashboard & Console:** status live tuner/audio/DAB+, reconectare rapida, log live server.
-- **02 Tuner FM & Antennas:** port serial / `xdrd`, limite de bandă, de-emphasis, LevelOffset și până la 4 antene.
+### 5.2. Admin Console (5 Live Tabs)
+Click **Admin** in the top-right corner and sign in:
+- **01 Dashboard & Console:** live tuner/audio/DAB+ health, quick reconnect, and live server log console.
+- **02 Tuner FM & Antennas:** serial / `xdrd` settings, band limits, de-emphasis, LevelOffset, and up to 4 antennas.
 - **03 Audio & DAB+:**
-  - Configurare placă de captură, bitrate Opus (`128–510 kbps`) și fallback MP3 HTTP (`/api/audio/mp3`).
-  - **AUDIO INPUT LEVEL & HARDWARE MIXER (LIVE):** reglezi în timp real fără întrerupere **TEF668x Output (`Y0–Y100`)**, **Digital Input Trim (`-12 .. +18 dB`)** și (pe plăci Linux compatibile) **ALSA Capture Source / Gain**, privind direct barele live L/R `dBFS` (ținta ideală pe vârfuri: **`-6 .. -1 dBFS`** fără LED `CLIP`).
-  - Configurare și pornire/oprire **DAB+ (`AbracaDABra --cli`)**.
-- **04 Station, QTH & TX:** identitatea stației, coordonate QTH, limba implicită (`EN`/`RO`) și import bază locală emițătoare (CSV/JSON).
-- **05 Security & Users:** `LAN-only`, port HTTP, **Visitor Time Limit**, **Tune Password Lock** (lacăt pentru acord/scanare cu ascultare liberă), lista clienți conectati și **IP Banlist**.
+  - Capture device, Opus bitrate (`128–510 kbps`), and MP3 HTTP fallback (`/api/audio/mp3`).
+  - **AUDIO INPUT LEVEL & HARDWARE MIXER (LIVE):** adjust **TEF6686 Output (`Y0–Y100`)**, **Digital Input Trim (`-12 .. +18 dB`)**, and (on supported Linux cards) **ALSA Capture Source / Gain** live with zero audio drop while watching the real-time L/R `dBFS` meter (aim for **`-6 .. -1 dBFS`** peaks without lighting `CLIP`).
+  - **DAB+ (`AbracaDABra --cli`)** configuration and engine start/stop/restart.
+- **04 Station, QTH & TX:** station identity, QTH coordinates, default UI language (`EN`/`RO`), and local transmitter CSV/JSON import.
+- **05 Security & Users:** `LAN-only`, HTTP port, **Visitor Time Limit**, **Tune Password Lock** (locks tuning/scanning while allowing free listening), connected clients, and **IP Banlist**.
 
-### 5.3. Logo-uri locale pentru posturi FM
-1. Creează folderul `public/logos/custom/` (sau subfoldere de țară: `RO/`, `SRB/`, `BUL/`, `HU/`, `MD/` etc.).
-2. Adaugă fișiere `.svg`, `.png` sau `.webp` (max. 2 MB) denumite după **codul PI RDS** (ex. `EE00.svg`, `515A.png`) sau numele stației (`EUROPAFM.png`).
-3. Apar automat la recepție, fără restart.
-
----
-
-## 6. Firmware Companion ESP32 (`Konrad MOD v2` — Opțional pentru `TEF668x · HW`)
-
-FM-DX NextGen funcționează pe orice tuner TEF668x standard (`TEF668x · STD`), dar pentru a debloca telemetria hardware completă (**`TEF668x · HW`** — `IF Carrier Offset`, `FM Deviation` kHz, `Live IF BW` real și engine-ul `DSP: Stereo Blend / HighCut / SoftMute / StHiBlend`), poți scrie pe ESP32 firmware-ul nostru modificat **`Konrad MOD v2`** — bazat pe proiectul open-source [kkonradpl/FM-DX-Tuner](https://github.com/kkonradpl/FM-DX-Tuner) și extins pentru a trimite în timp real registrii hardware suplimentari către FM-DX NextGen (100% compatibil înapoi și cu `XDR-GTK`):
-
-1. Conectează ESP32-ul pe USB la PC (cu Windows) și intră în folderul `Konrad MOD\build\`.
-2. Rulează **`flash.bat`** (pe Windows) sau **`./flash.sh`** (pe Linux).
-3. Alege numărul portului `COM` al plăcii.
-4. La întrebarea despre butonul `BOOT`, apasă `n` (dacă rămâne la `Connecting.....`, ține apăsat butonul `BOOT` de pe ESP32 1–2 secunde până pornește scrierea).
-5. La reconectarea tunerului pe server, FM-DX NextGen detectează automat linia `K...` și comută badge-ul pe verde (**`TEF668x · HW`**).
+### 5.3. Local FM Station Logos
+1. Create `public/logos/custom/` (or 1-level country folders such as `RO/`, `DE/`, `SRB/`, `BUL/`, `HU/`).
+2. Add `.svg`, `.png`, or `.webp` files (max 2 MB) named by **RDS PI code** (e.g., `EE00.svg`, `515A.png`) or station name (`EUROPAFM.png`).
+3. Logos appear automatically on tune with no restart required.
 
 ---
 
-## 7. Acces de pe Telefon și din Internet
+## 6. Optional Companion ESP32 Firmware (`Konrad MOD v2` for `TEF6686 · HW`)
 
-- **În rețeaua locală (Wi-Fi / LAN):** deschide `http://<IP-local>:<port>/` pe telefon; interfața pornește automat în modul compact **SIMPLU** (comutabil oricând cu **PRO**).
-- **Din internet pe IP public:** debifează **LAN-only safe mode** în `Admin -> 05 Security & Users`, fă **Port Forwarding TCP** pe portul ales din router către IP-ul intern al serverului și permite portul în firewall (`sudo ufw allow 8090/tcp`).
-- **HTTPS cu domeniu propriu:** recomandat **Cloudflare Tunnel** (fără porturi deschise în router) sau **Caddy Reverse Proxy** (certificat Let's Encrypt automat + suport WebSocket `wss://`).
+FM-DX NextGen works out of the box with any stock TEF6686 firmware (`TEF6686 · STD`). To unlock full hardware register telemetry (**`100% REAL · TEF6686`** / **`KONRAD MOD · LIVE`** — `IF Carrier Offset`, `FM Deviation` kHz, real `Live IF BW`, and `DSP Engine: Stereo Blend / HighCut / SoftMute / StHiBlend`), flash the companion **[Konrad MOD v2](firmware/FM-DX-Tuner-Konrad-Mod-v2/)** firmware onto your ESP32 (derived from Konrad Kosmatka's GPL-3.0 `FM-DX-Tuner`, 100% backward-compatible with `XDR-GTK`):
+
+1. Download **`FM-DX-Tuner-Konrad-Mod-v2-ESP32.zip`** from **[Releases](https://github.com/MarselM90/fm-dx-nextgen/releases/tag/v0.6.0-beta.2)** and extract it.
+2. Connect the ESP32 via USB and run **`flash.bat`** (Windows) or **`./flash.sh`** (Linux).
+3. Enter the ESP32 COM port number.
+4. Answer `n` to the BOOT-button prompt (if `Connecting.....` keeps waiting, hold the `BOOT` button on the ESP32 for 1–2 seconds until writing starts).
+5. Once reconnected to the server, FM-DX NextGen detects the `K...` telemetry stream automatically and turns the badge green.
 
 ---
 
-## 8. Rezolvarea Rapidă a Problemelor Frecvente
+## 7. Mobile & External Internet Access
 
-| Problemă | Cauză probabilă | Rezolvare rapidă |
+- **Local Wi-Fi / LAN:** open `http://<LAN-IP>:<port>/` on your phone — it automatically uses the clean **SIMPLE** mobile view (toggle **PRO / SIMPLE** anytime in the top bar).
+- **Public Internet via Public IP:** uncheck **LAN-only safe mode** in `Admin -> 05 Security & Users`, create a TCP **Port Forwarding** rule in your router pointing to the server's LAN IP, and open the TCP port in your OS firewall (`sudo ufw allow 8090/tcp`).
+- **Clean HTTPS with your own domain:** use **Cloudflare Tunnel** (zero open router ports) or **Caddy Reverse Proxy** (automatic Let's Encrypt SSL + `wss://` WebSockets).
+
+---
+
+## 8. Quick Troubleshooting
+
+| Issue | Likely Cause | Quick Fix |
 | :--- | :--- | :--- |
-| **Audio prea încet pe placa USB (ex. TI PCM2902)** | Placa are ADC hardware fix fără mixer ALSA sau `TEF Output` e sub 100. | Deschide **Admin -> 03 Audio & DAB+ -> AUDIO INPUT LEVEL**, pune **TEF668x Output** la **`100 (0.0 dB)`** și urcă **Digital Input Trim** (`+4 .. +8 dB`) până când vârfurile stau la `-4 .. -1 dBFS` fără `CLIP`. |
-| **Portul serial ocupat / `Access denied` / `Busy`** | Alt program ține portul (`fmdx.service`, XDR-GTK) sau lipsesc permisiuni. | Oprește vechiul server (`sudo systemctl disable --now fmdx.service`). Pe Linux adaugă userul în `dialout` și fă reboot. |
-| **Lipsă sunet în browser** | Dispozitiv de captură greșit sau intrare ALSA pe Mute. | În **Admin -> 03 Audio & DAB+**, apasă **Detect Audio Devices**, alege placa corectă, verifică în **ALSA Hardware Mixer** că `Capture ON` este bifat, apoi `Ctrl+F5` și **PLAY**. |
-| **`TEF668x · STD` în loc de `TEF668x · HW`** | Tunerul rulează firmware stock fără extensia de telemetrie `K`. | Normal pentru firmware stock (datele de bază și Audio FFT merg complet). Pentru `TEF668x · HW` scrie firmware-ul `Konrad MOD v2` (secțiunea 6). |
-| **Interfața pare veche după update** | Cache-ul browserului păstrează vechiul JS/CSS. | Apasă **`Ctrl+F5`** (Hard Refresh) în browser. |
+| **Audio too quiet on USB sound card (e.g., TI PCM2902)** | Card has a fixed hardware ADC (no ALSA capture slider) or `TEF Output` is below 100. | Open **Admin -> 03 Audio & DAB+ -> AUDIO INPUT LEVEL**, set **TEF6686 Output** to **`100 (0.0 dB)`**, and raise **Digital Input Trim** (`+4 .. +8 dB`) until peaks sit around `-4 .. -1 dBFS` with `CLIP` off. |
+| **Serial port busy / `Access denied`** | Another process holds the port (`fmdx.service`, XDR-GTK) or missing Linux permissions. | Stop legacy server (`sudo systemctl disable --now fmdx.service`). On Linux add your user to `dialout` and reboot. |
+| **No audio in browser** | Wrong capture device selected or ALSA capture muted. | In **Admin -> 03 Audio & DAB+**, click **Detect Audio Devices**, choose the right device, verify `Capture ON` in the **ALSA Hardware Mixer**, then press `Ctrl+F5` and **PLAY**. |
+| **Badge shows `TEF6686 · STD` instead of `KONRAD MOD · LIVE`** | Tuner runs stock firmware without extended `K` telemetry. | Expected on stock firmware (base RF metrics & Audio FFT still work fully). Flash `Konrad MOD v2` (Section 6) to unlock full hardware telemetry. |
+| **UI looks stale after updating files** | Browser cache holds older JS/CSS assets. | Press **`Ctrl+F5`** (Hard Refresh) in your browser. |
+
+---
+
+## License & Credits
+
+- Licensed under the **GNU General Public License v3.0 (GPL-3.0)** — see [LICENSE](LICENSE).
+- Third-party attributions (`wasm-audio-decoders`, SIL OFL 1.1 fonts, Konrad Kosmatka's `FM-DX-Tuner`, Espressif `esptool`) — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
