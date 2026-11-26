@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FM-DX NextGen — Initial Setup</title>
+    <link rel="stylesheet" href="/css/setup.css">
+</head>
+<body>
+    <div class="wrap">
+        <header class="topbar">
+            <div class="brand">
+                <span>FM-DX <span class="brand-accent">// NEXTGEN</span></span>
+                <span class="badge" id="sys-badge">SETUP</span>
+            </div>
+            <div class="lang-switch" role="group" aria-label="Language">
+                <button type="button" class="lang-btn active" data-lang="en">EN</button>
+                <button type="button" class="lang-btn" data-lang="ro">RO</button>
+            </div>
+        </header>
+
+        <div id="global-msg" class="notice hidden"></div>
+
+        <!-- Step 0: Unlock with Console Setup PIN -->
+        <section class="card" id="card-pin">
+            <h2 data-i18n="pin_title">1. Unlock Initial Setup</h2>
+            <p class="subtitle" data-i18n="pin_sub">
+                Enter the 8-character Setup PIN displayed in the server console. This prevents unauthorized setup over the network.
+            </p>
+            <div class="grid-2">
+                <div class="field">
+                    <label for="setup-pin" data-i18n="pin_label">Setup PIN (from terminal)</label>
+                    <input type="text" id="setup-pin" class="mono" placeholder="XXXX-XXXX" autocomplete="off" maxlength="12">
+                </div>
+                <div class="field" style="justify-content: flex-end;">
+                    <button type="button" id="btn-unlock" class="btn primary" data-i18n="btn_unlock">Verify PIN &amp; Detect Hardware</button>
+                </div>
+            </div>
+            <div id="pin-status" class="notice hidden"></div>
+        </section>
+
+        <!-- Main Setup Form (shown after PIN verified) -->
+        <form id="setup-form" class="hidden" novalidate>
+            <!-- Security & Network -->
+            <section class="card">
+                <h2 data-i18n="sec_title">2. Administrator Security &amp; Network Port</h2>
+                <p class="subtitle" data-i18n="sec_sub">
+                    Passwords are stored only as scrypt hashes (never plaintext). You can optionally restrict access to your local network.
+                </p>
+                <div class="grid-2">
+                    <div class="field">
+                        <label for="admin-pass" data-i18n="admin_pass">Admin Password (min. 8 characters)</label>
+                        <input type="password" id="admin-pass" autocomplete="new-password" required minlength="8" maxlength="128">
+                    </div>
+                    <div class="field">
+                        <label for="admin-pass-confirm" data-i18n="admin_pass_confirm">Confirm Admin Password</label>
+                        <input type="password" id="admin-pass-confirm" autocomplete="new-password" required minlength="8" maxlength="128">
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="field">
+                        <label for="tune-pass" data-i18n="tune_pass">Optional Tune Password (leave empty if not needed)</label>
+                        <input type="password" id="tune-pass" autocomplete="new-password" maxlength="128">
+                    </div>
+                    <div class="field">
+                        <label for="http-port" data-i18n="http_port">Future HTTP Port (1024 - 65535)</label>
+                        <input type="number" id="http-port" min="1024" max="65535" value="8090" required>
+                        <span class="hint" data-i18n="http_port_hint">Changing the port will automatically rebind the server after saving.</span>
+                    </div>
+                </div>
+                <label class="check-row">
+                    <input type="checkbox" id="lan-only">
+                    <span data-i18n="lan_only">LAN-only mode (optional: allow only localhost and private local network IPs)</span>
+                </label>
+                <label class="check-row">
+                    <input type="checkbox" id="public-tuner" checked>
+                    <span data-i18n="public_tuner">Allow LAN visitors to tune without Tune Password</span>
+                </label>
+            </section>
+
+            <!-- Station & QTH -->
+            <section class="card">
+                <h2 data-i18n="station_title">3. Station Identity, QTH &amp; Antennas</h2>
+                <div class="grid-2">
+                    <div class="field">
+                        <label for="station-name" data-i18n="station_name">Station Name</label>
+                        <input type="text" id="station-name" value="FM-DX NextGen" maxlength="64">
+                    </div>
+                    <div class="field">
+                        <label for="default-lang" data-i18n="default_lang">Default Interface Language</label>
+                        <select id="default-lang">
+                            <option value="en">English (EN)</option>
+                            <option value="ro">Romana (RO)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="station-desc" data-i18n="station_desc">Description (optional)</label>
+                    <input type="text" id="station-desc" maxlength="300" placeholder="TEF6686 + RTL-SDR DAB+">
+                </div>
+                <div class="grid-3">
+                    <div class="field">
+                        <label for="qth-lat" data-i18n="qth_lat">QTH Latitude (optional)</label>
+                        <input type="text" id="qth-lat" class="mono" placeholder="45.0000">
+                    </div>
+                    <div class="field">
+                        <label for="qth-lon" data-i18n="qth_lon">QTH Longitude (optional)</label>
+                        <input type="text" id="qth-lon" class="mono" placeholder="25.0000">
+                    </div>
+                    <div class="field">
+                        <label for="timezone" data-i18n="timezone">Timezone (IANA)</label>
+                        <input type="text" id="timezone" class="mono" value="UTC">
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="field">
+                        <label for="public-qth" data-i18n="public_qth">Public QTH Visibility</label>
+                        <select id="public-qth">
+                            <option value="rounded" selected>Rounded (~1 km, 2 decimals)</option>
+                            <option value="hidden">Hidden (do not publish coordinates)</option>
+                            <option value="exact">Exact (4 decimals)</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="carto-key" data-i18n="carto_key">CARTO API Key (optional, for maps)</label>
+                        <input type="text" id="carto-key" class="mono" maxlength="160" placeholder="Optional — can be configured later in Settings">
+                    </div>
+                </div>
+                <label class="check-row">
+                    <input type="checkbox" id="ant-switch-enabled">
+                    <span data-i18n="ant_switch">Enable multi-antenna switch (up to 4 antennas)</span>
+                </label>
+                <div id="ant-list-wrap" class="hidden"></div>
+            </section>
+
+            <!-- FM Tuner TEF6686 -->
+            <section class="card">
+                <h2 data-i18n="tuner_title">4. FM Tuner (TEF6686)</h2>
+                <div class="btn-row" style="margin-top:0; margin-bottom: 10px;">
+                    <label class="check-row">
+                        <input type="radio" name="tuner-mode" value="serial" checked>
+                        <span data-i18n="mode_serial">Direct USB Serial</span>
+                    </label>
+                    <label class="check-row">
+                        <input type="radio" name="tuner-mode" value="xdrd">
+                        <span data-i18n="mode_xdrd">Network xdrd (TCP)</span>
+                    </label>
+                    <label class="check-row">
+                        <input type="radio" name="tuner-mode" value="none">
+                        <span data-i18n="mode_none">Configure Later</span>
+                    </label>
+                    <button type="button" id="btn-rescan-hw" class="btn" data-i18n="btn_rescan">Rescan Hardware</button>
+                </div>
+
+                <div id="tuner-serial-box" class="grid-2">
+                    <div class="field">
+                        <label for="serial-select" data-i18n="serial_port">Detected USB Serial Port</label>
+                        <select id="serial-select"></select>
+                    </div>
+                    <div class="field">
+                        <label for="serial-manual" data-i18n="serial_manual">Or Enter Port Manually (e.g. COM3 / /dev/ttyUSB0)</label>
+                        <input type="text" id="serial-manual" class="mono" placeholder="COM3 or /dev/ttyUSB0" maxlength="64">
+                    </div>
+                    <div class="field">
+                        <label for="baud-rate" data-i18n="baud_rate">Baud Rate</label>
+                        <select id="baud-rate">
+                            <option value="115200" selected>115200 (TEF6686 default)</option>
+                            <option value="57600">57600</option>
+                            <option value="230400">230400</option>
+                            <option value="38400">38400</option>
+                            <option value="19200">19200</option>
+                            <option value="9600">9600</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="default-freq" data-i18n="default_freq">Startup Frequency (MHz)</label>
+                        <input type="number" id="default-freq" step="0.05" min="64" max="108.5" value="87.5">
+                    </div>
+                </div>
+
+                <div id="tuner-xdrd-box" class="grid-3 hidden">
+                    <div class="field">
+                        <label for="xdrd-host" data-i18n="xdrd_host">xdrd Host / IP</label>
+                        <input type="text" id="xdrd-host" class="mono" value="127.0.0.1">
+                    </div>
+                    <div class="field">
+                        <label for="xdrd-port" data-i18n="xdrd_port">xdrd Port</label>
+                        <input type="number" id="xdrd-port" min="1" max="65535" value="7373">
+                    </div>
+                    <div class="field">
+                        <label for="xdrd-pass" data-i18n="xdrd_pass">xdrd Password (optional)</label>
+                        <input type="password" id="xdrd-pass" autocomplete="off">
+                    </div>
+                </div>
+            </section>
+
+            <!-- Audio & Opus -->
+            <section class="card">
+                <h2 data-i18n="audio_title">5. Audio Capture &amp; Native Opus Compression</h2>
+                <div id="ffmpeg-info" class="notice"></div>
+                <div class="grid-2">
+                    <div class="field">
+                        <label for="audio-select" data-i18n="audio_device">Detected Audio Input Device</label>
+                        <select id="audio-select"></select>
+                    </div>
+                    <div class="field">
+                        <label for="audio-manual" data-i18n="audio_manual">Or Enter Audio Device Manually</label>
+                        <input type="text" id="audio-manual" class="mono" placeholder="hw:Device or DirectShow name" maxlength="160">
+                    </div>
+                </div>
+                <div class="grid-2">
+                    <div class="field">
+                        <label for="opus-bitrate" data-i18n="opus_bitrate">Opus Compression Bitrate (Stereo 48 kHz)</label>
+                        <select id="opus-bitrate">
+                            <option value="128">128 kbps (Bandwidth Saver)</option>
+                            <option value="192">192 kbps (High Quality)</option>
+                            <option value="256" selected>256 kbps (Recommended DX)</option>
+                            <option value="320">320 kbps (Studio)</option>
+                            <option value="384">384 kbps (Ultra)</option>
+                            <option value="510">510 kbps (Opus RFC 6716 Max)</option>
+                        </select>
+                    </div>
+                    <div class="field" style="justify-content: flex-end;">
+                        <label class="check-row">
+                            <input type="checkbox" id="mp3-fallback" checked>
+                            <span data-i18n="mp3_fallback">Enable HTTP MP3 fallback stream</span>
+                        </label>
+                    </div>
+                </div>
+            </section>
+
+            <!-- DAB+ RTL-SDR -->
+            <section class="card">
+                <h2 data-i18n="dab_title">6. DAB+ Digital Radio (RTL-SDR)</h2>
+                <div id="dab-engine-info" class="notice"></div>
+                <label class="check-row">
+                    <input type="checkbox" id="dab-enabled">
+                    <span data-i18n="dab_enable">Enable DAB+ module</span>
+                </label>
+                <div id="dab-config-box" class="grid-2 hidden">
+                    <div class="field">
+                        <label for="dab-device" data-i18n="dab_device">RTL-SDR Stick</label>
+                        <select id="dab-device"></select>
+                    </div>
+                    <div class="field">
+                        <label for="dab-agc" data-i18n="dab_agc">AGC Mode</label>
+                        <select id="dab-agc">
+                            <option value="software" selected>Software AGC (DX default)</option>
+                            <option value="hardware">Hardware AGC</option>
+                            <option value="manual">Manual Gain</option>
+                        </select>
+                    </div>
+                </div>
+            </section>
+
+            <div class="btn-row">
+                <button type="submit" id="btn-finish" class="btn primary" data-i18n="btn_finish">Save Configuration &amp; Launch FM-DX NextGen</button>
+            </div>
+            <div id="submit-status" class="notice hidden"></div>
+        </form>
+    </div>
+
+    <script src="/js/setup.js"></script>
+</body>
+</html>

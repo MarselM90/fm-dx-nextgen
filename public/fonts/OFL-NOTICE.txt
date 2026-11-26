@@ -1,0 +1,11 @@
+LOCAL OFFLINE FONTS — LICENSE NOTICE
+====================================
+All .woff2 font files in this directory are self-hosted locally for 100% offline
+operation (zero external CDN or Google Fonts requests at runtime).
+
+Included font families (all licensed under the SIL Open Font License 1.1):
+- Orbitron        (SIL OFL 1.1) — Display / Frequency / PS / Bearing
+- Rajdhani        (SIL OFL 1.1) — UI Typography
+- JetBrains Mono  (SIL OFL 1.1) — S-Meter / Controls / Telemetry / Canvas
+- Chakra Petch    (SIL OFL 1.1) — RDS Metadata Labels & Flags
+- Exo 2           (SIL OFL 1.1) — RDS Row & Aux Metadata

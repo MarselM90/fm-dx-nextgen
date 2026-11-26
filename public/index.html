@@ -1,0 +1,1606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title data-i18n="page_title">FM-DX // NEXTGEN — Cyber-SDR Broadcast Console</title>
+    <link rel="stylesheet" href="/css/cockpit.css" />
+    <link rel="stylesheet" href="/css/admin-console.css" />
+    <script src="/js/i18n.js"></script>
+    <script src="/js/opus-decoder.min.js"></script>
+    <script src="/js/audio-dsp.js"></script>
+</head>
+<body>
+    <div class="nextgen-shell">
+        <!-- ================================================================
+             1. TOP HEADER BAR
+             ================================================================ -->
+        <header class="ng-header">
+            <div class="ng-brand">
+                <div class="ng-brand-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="12" r="9" stroke="#00f0ff" stroke-width="1.6" stroke-dasharray="4 2" />
+                        <circle cx="12" cy="12" r="4" stroke="#ffb830" stroke-width="1.6" />
+                        <circle cx="12" cy="12" r="1.5" fill="#28f78d" />
+                    </svg>
+                </div>
+                <div class="ng-brand-title">
+                    <span class="ng-brand-fm">FM-DX</span>
+                    <span class="ng-brand-slashes">//</span>
+                    <span class="ng-brand-sub">NEXTGEN</span>
+                </div>
+            </div>
+
+            <nav class="ng-tabs" id="ng-mode-tabs">
+                <button type="button" class="ng-tab active" data-view="view-fm" data-i18n="tab_fm">TEF668x</button>
+                <button type="button" class="ng-tab" data-view="view-dab" data-i18n="tab_dab">DAB+</button>
+                <button type="button" class="ng-tab" data-view="view-maps" data-i18n="tab_maps">Maps</button>
+            </nav>
+
+            <div class="ng-header-right">
+                <div class="ng-hdr-chip" id="ng-hdr-tl" hidden>
+                    <span id="ng-hdr-tl-val">TL --</span>
+                </div>
+
+                <div class="ng-hdr-chip ng-hdr-clock" id="ng-hdr-clock" data-i18n-title="hdr_clock_title" title="Server / station local time">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"></circle>
+                        <polyline points="12 7 12 12 15.5 14"></polyline>
+                    </svg>
+                    <span class="ng-hdr-val" id="ng-hdr-clock-val">--:--</span>
+                </div>
+
+                <!-- Users Counter + Admin-Only Connected Clients Popover (Step 5c) -->
+                <div class="ng-hdr-users-wrap" id="ng-hdr-users-wrap">
+                    <div class="ng-hdr-chip ng-hdr-users" id="ng-hdr-users" data-i18n-title="hdr_users_title" title="Connected listeners right now">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                            <circle cx="9" cy="7" r="4"></circle>
+                            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                        </svg>
+                        <span class="ng-hdr-val" id="ng-hdr-users-val">0</span>
+                    </div>
+
+                    <div class="ng-users-popover" id="ng-users-popover" hidden role="dialog" aria-modal="false">
+                        <div class="ng-users-pop-hdr">
+                            <span class="ng-users-pop-title" data-i18n="usr_pop_title">CONNECTED CLIENTS</span>
+                            <div class="ng-users-pop-actions">
+                                <button type="button" class="ng-users-pop-iconbtn" id="ng-users-pop-refresh" title="Refresh">↻</button>
+                                <button type="button" class="ng-users-pop-iconbtn" id="ng-users-pop-close" title="Close">✕</button>
+                            </div>
+                        </div>
+                        <div class="ng-users-pop-list" id="ng-users-pop-list"></div>
+                        <div class="ng-users-pop-ftr">
+                            <span class="ng-users-pop-msg" id="ng-users-pop-msg"></span>
+                            <button type="button" class="ng-users-pop-adminlink" id="ng-users-pop-adminlink" data-i18n="usr_pop_banlist_btn">Banlist / Admin -></button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ng-lang-switch" role="group" aria-label="Language">
+                    <button type="button" class="ng-lang-btn active" data-lang-choice="en" aria-pressed="true">EN</button>
+                    <button type="button" class="ng-lang-btn" data-lang-choice="ro" aria-pressed="false">RO</button>
+                </div>
+
+                <button type="button" class="ng-settings-btn ng-hdr-admin-btn" id="ng-hdr-admin-btn">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 2L4 5v6c0 5.25 3.4 10.15 8 11.4 4.6-1.25 8-6.15 8-11.4V5l-8-3z"></path>
+                    </svg>
+                    <span id="ng-hdr-admin-label" data-i18n="hdr_admin">Admin</span>
+                </button>
+
+                <button type="button" class="ng-settings-btn ng-mobile-mode-btn" id="ng-mobile-mode-btn">
+                    <span id="ng-mobile-mode-label">PRO</span>
+                </button>
+
+                <button type="button" class="ng-settings-btn" id="ng-settings-btn">
+                    <span class="ng-settings-dot offline" id="ng-ws-led"></span>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.09a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path>
+                    </svg>
+                    <span data-i18n="hdr_settings">Settings</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Dynamic Error / Offline Alert Bar -->
+        <div class="ng-alert-bar" id="ng-alert-bar" hidden>
+            <span id="ng-alert-text"></span>
+            <span id="ng-alert-meta"></span>
+        </div>
+
+        <!-- ================================================================
+             VIEW 1: FM TEF6686 CYBER-SDR COCKPIT
+             ================================================================ -->
+        <main class="ng-view-section active" id="view-fm">
+            <!-- ROW 1: HERO TELEMETRY & FREQUENCY CONSOLE -->
+            <section class="ng-hero-grid">
+                <!-- Left Column: Concentric Precision Compass Dial & Hardware Controls -->
+                <div class="ng-hero-left">
+                    <div class="ng-dial-wrap">
+                        <svg class="ng-dial-svg" id="ng-dial-svg" viewBox="0 0 220 220">
+                            <defs>
+                                <linearGradient id="dialCyanGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#00f0ff" stop-opacity="0.95" />
+                                    <stop offset="50%" stop-color="#0088ff" stop-opacity="0.65" />
+                                    <stop offset="100%" stop-color="#00f0ff" stop-opacity="0.95" />
+                                </linearGradient>
+                                <filter id="amberGlow" x="-40%" y="-40%" width="180%" height="180%">
+                                    <feGaussianBlur stdDeviation="2.5" result="blur" />
+                                    <feMerge>
+                                        <feMergeNode in="blur" />
+                                        <feMergeNode in="SourceGraphic" />
+                                    </feMerge>
+                                </filter>
+                            </defs>
+                            <circle cx="110" cy="110" r="103" fill="rgba(4, 11, 22, 0.72)" stroke="url(#dialCyanGrad)" stroke-width="1.8" />
+                            <g id="ng-dial-ticks"></g>
+                            <circle cx="110" cy="110" r="71" fill="none" stroke="rgba(0, 240, 255, 0.16)" stroke-width="0.9" />
+                            <circle cx="110" cy="110" r="65" fill="none" stroke="rgba(0, 240, 255, 0.14)" stroke-width="0.8" />
+                            <circle cx="110" cy="110" r="59" fill="none" stroke="rgba(0, 240, 255, 0.12)" stroke-width="0.8" />
+                            <circle cx="110" cy="110" r="53" fill="rgba(4, 12, 24, 0.9)" stroke="rgba(0, 240, 255, 0.25)" stroke-width="1" />
+                            <g id="ng-azimuth-group" transform="rotate(0 110 110)" style="opacity:0.28;">
+                                <line x1="110" y1="110" x2="110" y2="57" stroke="rgba(255, 184, 48, 0.14)" stroke-width="1.3" />
+                                <line x1="110" y1="57" x2="110" y2="41" stroke="rgba(255, 184, 48, 0.7)" stroke-width="1.6" stroke-linecap="round" />
+                                <circle cx="110" cy="7" r="4.5" fill="rgba(255, 184, 48, 0.55)" filter="url(#amberGlow)" />
+                                <polygon points="110,27 103.5,41 116.5,41" fill="rgba(255, 184, 48, 0.22)" stroke="#ffb830" stroke-width="1.8" stroke-linejoin="round" filter="url(#amberGlow)" />
+                            </g>
+                        </svg>
+                        <div class="ng-dial-center">
+                            <div class="ng-dial-kicker" data-i18n="dial_bearing">BEARING</div>
+                            <div class="ng-dial-angle" id="ng-bearing-deg">---°</div>
+                            <div class="ng-dial-sub" id="ng-bearing-sub">-- • -- km</div>
+                            <div class="ng-dial-erp-pill" id="ng-dial-erp">-- kW | -</div>
+                        </div>
+                    </div>
+
+                    <div class="ng-hw-stack">
+                        <div class="ng-hw-row-1">
+                            <select class="ng-hw-select ng-hw-ant" id="ng-ant-select" title="RF Antenna Switch">
+                                <option value="0">ANT 1</option>
+                            </select>
+                            <select class="ng-hw-select ng-hw-att" id="ng-att-select" title="Manual RF Attenuator (AGC)">
+                                <option value="0" selected>ATT 0 dB</option>
+                                <option value="6">ATT -6 dB</option>
+                                <option value="12">ATT -12 dB</option>
+                                <option value="18">ATT -18 dB</option>
+                                <option value="24">ATT -24 dB</option>
+                                <option value="30">ATT -30 dB</option>
+                                <option value="36">ATT -36 dB</option>
+                            </select>
+                        </div>
+
+                        <div class="ng-hw-row-dsp" id="ng-audio-dsp-bar" title="Client-side 48 kHz Stereo Audio DSP">
+                            <span class="ng-dsp-tag" data-i18n="dsp_tag">DSP</span>
+                            <button type="button" class="ng-hw-btn ng-hw-dsp ng-dsp-nrf" id="ng-dsp-nrf-btn" title="NRF Spectral Wiener (Click: ON/OFF · Right-Click: LOW/MED/MAX)">NRF</button>
+                            <button type="button" class="ng-hw-btn ng-hw-dsp ng-dsp-nrl" id="ng-dsp-nrl-btn" title="NRL Adaptive Leaky NLMS">NRL</button>
+                            <button type="button" class="ng-hw-btn ng-hw-dsp ng-dsp-anft" id="ng-dsp-anft-btn" title="ANFT FFT Multi-Notch (5 tones)">ANFT</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Center Column: Giant Frequency, PS, Holographic Artist & Station Logo, RadioText, Tuning & DSP -->
+                <div class="ng-hero-center">
+                    <div class="ng-bracket-arc left" aria-hidden="true"></div>
+                    <div class="ng-bracket-arc right" aria-hidden="true"></div>
+
+                    <button type="button" class="ng-audio-btn ng-audio-solo" id="ng-audio-btn" aria-label="Start / Stop Live FM Audio" title="Start / Stop Live FM Audio">
+                        <span class="ng-audio-ring" aria-hidden="true"></span>
+                        <span class="ng-audio-core">
+                            <span id="ng-audio-icon">▶</span>
+                            <span class="ng-audio-simple-txt" id="ng-audio-txt" data-i18n="audio_live">LIVE</span>
+                        </span>
+                    </button>
+
+                    <div class="ng-artist-slot is-empty" id="ng-artist-slot" title="Local RDS Now Playing" aria-hidden="true">
+                        <span class="ng-artist-plate">
+                            <span class="ng-artist-frame" id="ng-artist-frame">
+                                <svg class="ng-artist-fallback-svg" id="ng-artist-fallback" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                    <path d="M12 13.5c2.2 0 4-1.8 4-4s-1.8-4-4-4-4 1.8-4 4 1.8 4 4 4Zm0 2c-3.3 0-6 1.7-6 3.8V21h12v-1.7c0-2.1-2.7-3.8-6-3.8Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+                                </svg>
+                                <img class="ng-artist-img" id="ng-artist-img" alt="" decoding="async" />
+                            </span>
+                            <span class="ng-artist-meta">
+                                <span class="ng-artist-name" id="ng-artist-name"></span>
+                                <span class="ng-artist-title" id="ng-artist-title"></span>
+                            </span>
+                        </span>
+                    </div>
+
+                    <div class="ng-station-logo-slot is-empty" id="ng-station-logo-slot" title="Received station logo" aria-hidden="true">
+                        <span class="ng-station-logo-plate">
+                            <svg class="ng-station-logo-fallback" id="ng-logo-fallback" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+                                <circle cx="20" cy="20" r="3" fill="#00f0ff" />
+                                <path d="M13.5 26.5a9.2 9.2 0 0 1 0-13M26.5 13.5a9.2 9.2 0 0 1 0 13M9.5 30.5a15 15 0 0 1 0-21M30.5 9.5a15 15 0 0 1 0 21" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                            </svg>
+                            <img class="ng-station-logo-img" id="ng-station-logo-img" alt="" decoding="async" />
+                        </span>
+                    </div>
+
+                    <div class="ng-freq-row" id="ng-freq-box" title="Click or type digits to enter frequency; scroll wheel for fine tuning">
+                        <span class="ng-freq-val" id="ng-freq">---.--</span>
+                        <span class="ng-freq-unit">MHz</span>
+                        <button type="button" class="ng-freq-lock-btn is-locked" id="ng-freq-lock-btn" hidden aria-label="Tuner locked for guests — click to enter Tune Password" title="Tuner locked for guests — click to enter Tune Password">
+                            <svg class="ng-lock-svg ng-lock-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="4" y="11" width="16" height="10" rx="2.5" />
+                                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                                <circle cx="12" cy="16" r="1.25" fill="currentColor" stroke="none" />
+                            </svg>
+                            <svg class="ng-lock-svg ng-lock-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="4" y="11" width="16" height="10" rx="2.5" />
+                                <path d="M8 11V7a4 4 0 0 1 7.6-1.7" />
+                                <circle cx="12" cy="16" r="1.25" fill="currentColor" stroke="none" />
+                            </svg>
+                        </button>
+                        <input type="text" inputmode="decimal" pattern="[0-9.,]*" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" class="ng-freq-mobile-input" id="ng-freq-mobile-input" aria-label="Frequency MHz" />
+                    </div>
+
+                    <div class="ng-ps-readout" id="ng-ps">--------</div>
+
+                    <div class="ng-rt-banner" id="ng-rt">
+                        <span class="ng-rt-leds ng-rt-leds-left" id="ng-rt-leds-left" title="RadioText A / B Flag">
+                            <span class="ng-rt-dot is-na" id="ng-rt-led-l0" aria-hidden="true"></span>
+                            <span class="ng-rt-dot is-na" id="ng-rt-led-l1" aria-hidden="true"></span>
+                        </span>
+                        <span class="ng-rt-text" id="ng-rt-text"></span>
+                        <span class="ng-rt-leds ng-rt-leds-right" id="ng-rt-leds-right" title="RadioText A / B Flag">
+                            <span class="ng-rt-dot is-na" id="ng-rt-led-r0" aria-hidden="true"></span>
+                            <span class="ng-rt-dot is-na" id="ng-rt-led-r1" aria-hidden="true"></span>
+                        </span>
+                    </div>
+
+                    <div class="ng-tune-controls">
+                        <button type="button" class="ng-step-btn" data-step="-1.0">-1.0 MHz</button>
+                        <button type="button" class="ng-step-btn" data-step="-0.1" title="-100 kHz" aria-label="-100 kHz"><span class="ng-step-label">-100 kHz</span><svg class="ng-step-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 12H6m5-5-5 5 5 5" /></svg></button>
+                        <button type="button" class="ng-step-btn" data-step="-0.01">-10 kHz</button>
+                        <button type="button" class="ng-step-btn is-gold" id="ng-direct-freq-btn" data-i18n="btn_freq">⌨ FREQUENCY</button>
+                        <button type="button" class="ng-step-btn" data-step="0.01">+10 kHz</button>
+                        <button type="button" class="ng-step-btn" data-step="0.1" title="+100 kHz" aria-label="+100 kHz"><span class="ng-step-label">+100 kHz</span><svg class="ng-step-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12h12m-5-5 5 5-5 5" /></svg></button>
+                        <button type="button" class="ng-step-btn" data-step="1.0">+1.0 MHz</button>
+                    </div>
+
+                    <div class="ng-center-dsp-bar">
+                        <div class="ng-hw-row-2 ng-center-if-group">
+                            <select class="ng-hw-select ng-hw-green" id="ng-bw-select" title="IF Bandwidth (TEF6686)">
+                                <option value="0" selected>BW AUTO</option>
+                                <option value="56000">56 kHz</option>
+                                <option value="64000">64 kHz</option>
+                                <option value="72000">72 kHz</option>
+                                <option value="84000">84 kHz</option>
+                                <option value="97000">97 kHz</option>
+                                <option value="114000">114 kHz</option>
+                                <option value="133000">133 kHz</option>
+                                <option value="151000">151 kHz</option>
+                                <option value="168000">168 kHz</option>
+                                <option value="184000">184 kHz</option>
+                                <option value="200000">200 kHz</option>
+                                <option value="217000">217 kHz</option>
+                                <option value="236000">236 kHz</option>
+                                <option value="254000">254 kHz</option>
+                                <option value="287000">287 kHz</option>
+                                <option value="311000">311 kHz</option>
+                            </select>
+                            <select class="ng-hw-select ng-hw-green" id="ng-deemp-select" title="FM De-emphasis (D0=50 µs, D1=75 µs, D2=0 µs)">
+                                <option value="D0" selected>50 µs</option>
+                                <option value="D1">75 µs</option>
+                                <option value="D2">0 µs</option>
+                            </select>
+                            <button type="button" class="ng-hw-btn ng-hw-green active" id="ng-eq-btn" title="cEQ Filter (Channel Equalizer)">cEQ</button>
+                            <button type="button" class="ng-hw-btn ng-hw-green active" id="ng-ims-btn" title="iMS Filter (Multipath Suppression)">iMS</button>
+                            <button type="button" class="ng-hw-btn ng-hw-cyan active" id="ng-st-btn" title="Toggle Stereo Auto / Forced Mono">STEREO</button>
+                        </div>
+
+                        <div class="ng-offset-capsule ng-offset-inline" id="ng-level-offset-box" title="TEF6686 LevelOffset (-48.0 .. +15.0 dB). Scroll wheel for ±0.5 dB fine adjust.">
+                            <div class="ng-offset-header">
+                                <span class="ng-offset-title" data-i18n="lbl_level_offset">LevelOffset</span>
+                                <span class="ng-offset-custom" id="ng-offset-custom"></span>
+                            </div>
+                            <div class="ng-offset-track" id="ng-offset-track">
+                                <button type="button" class="ng-offset-btn ng-offset-cal active" data-offset="-7.5" data-cmd="O-75" title="Set_LevelOffset -7.5 dB (O-75)">-7.5 dB<span class="ng-cal-dot" aria-hidden="true"></span></button>
+                                <button type="button" class="ng-offset-btn" data-offset="0" data-cmd="O0" title="Set_LevelOffset 0 dB (O0)">0 dB</button>
+                                <button type="button" class="ng-offset-btn" data-offset="+5" data-cmd="O50" title="Set_LevelOffset +5 dB (O50)">+5 dB</button>
+                                <button type="button" class="ng-offset-btn" data-offset="+10" data-cmd="O100" title="Set_LevelOffset +10 dB (O100)">+10 dB</button>
+                                <button type="button" class="ng-offset-btn" data-offset="+15" data-cmd="O150" title="Set_LevelOffset +15 dB (O150)">+15 dB</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ng-center-rds-row" id="ng-center-rds-row">
+                        <div class="ng-rds-col-left">
+                            <span class="ng-rds-cell ng-rds-pi" title="RDS Program Identification (PI)">
+                                <span class="ng-badge-lbl">PI</span>
+                                <strong class="ng-badge-val" id="ng-pi">----</strong>
+                            </span>
+                            <span class="ng-rds-sep">|</span>
+                            <span class="ng-rds-cell ng-rds-pty" title="RDS Program Type (PTY)">
+                                <span class="ng-badge-lbl">PTY</span>
+                                <strong class="ng-badge-val" id="ng-pty">None</strong>
+                            </span>
+                            <span class="ng-rds-sep">|</span>
+                        </div>
+                        <div class="ng-rds-col-right">
+                            <span class="ng-rds-flags" id="ng-rds-flags" title="RDS Flags: TP / TA / Music / Speech">
+                                <span class="ng-rds-flag" id="ng-flag-tp" title="Traffic Programme (TP)">TP</span>
+                                <span class="ng-rds-flag" id="ng-flag-ta" title="Traffic Announcement (TA)">TA</span>
+                                <span class="ng-rds-ms-pair" aria-label="Music / Speech">
+                                    <span class="ng-rds-flag" id="ng-flag-m" title="Music (M/S = 1)">M</span><span class="ng-rds-ms-slash">/</span><span class="ng-rds-flag" id="ng-flag-s" title="Speech (M/S = 0)">S</span>
+                                </span>
+                            </span>
+                            <span class="ng-rds-sep">|</span>
+                            <span class="ng-rds-cell ng-rds-tx" title="Transmitter Location &amp; Country">
+                                <span class="ng-badge-lbl">TX</span>
+                                <strong class="ng-badge-val" id="ng-tx">---</strong>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column: Metrics, Segmented USN/WAM, Broadcast Lab S-Meter, Unified Subbar & Twin Plasma VU -->
+                <div class="ng-hero-right">
+                    <div class="ng-telemetry-col">
+                        <div class="ng-metric-list">
+                            <div class="ng-metric-item"><span>SNR:</span><strong id="ng-snr">0.0 dB</strong></div>
+                            <div class="ng-metric-item"><span>BW:</span><strong id="ng-bw">AUTO</strong></div>
+                            <div class="ng-metric-item" id="ng-att-row"><span>RF ATT:</span><strong id="ng-att">0 dB</strong></div>
+                        </div>
+
+                        <div class="ng-rf-stack">
+                            <div class="ng-qbars-box">
+                                <div class="ng-qbar-row" id="ng-usn-row" title="Ultrasonic Noise (USN): 0%">
+                                    <span class="ng-qbar-label">USN</span>
+                                    <div class="ng-qbar-track" role="progressbar" aria-label="USN" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                                        <div class="ng-qbar-fill" id="ng-usn-bar" style="clip-path: inset(0 100% 0 0);"></div>
+                                        <div class="ng-qbar-grid"></div>
+                                    </div>
+                                </div>
+                                <div class="ng-qbar-row" id="ng-wam-row" title="Wideband AM / Multipath (WAM): 0%">
+                                    <span class="ng-qbar-label">WAM</span>
+                                    <div class="ng-qbar-track" role="progressbar" aria-label="WAM" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                                        <div class="ng-qbar-fill" id="ng-wam-bar" style="clip-path: inset(0 100% 0 0);"></div>
+                                        <div class="ng-qbar-grid"></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="ng-smeter-box" id="ng-smeter-box" title="Click to switch unit: dBf → dBµV → dBm">
+                                <div class="ng-smeter-top">
+                                    <span class="ng-smeter-title" data-i18n="smeter_title">RF SIGNAL ANALYZER</span>
+                                    <div class="ng-smeter-units" id="ng-smeter-units">
+                                        <span class="ng-unit-pill active" data-unit="dbf">dBf</span>
+                                        <span class="ng-unit-sep">·</span>
+                                        <span class="ng-unit-pill" data-unit="dbuv">dBµV</span>
+                                        <span class="ng-unit-sep">·</span>
+                                        <span class="ng-unit-pill" data-unit="dbm">dBm</span>
+                                    </div>
+                                </div>
+                                <div class="ng-smeter-readout-row">
+                                    <span class="ng-smeter-snr-mini" id="ng-smeter-snr-mini">SNR <strong id="ng-smeter-snr-val">0.0 dB</strong></span>
+                                    <span class="ng-smeter-sunit" id="ng-smeter-sunit">S1</span>
+                                    <span class="ng-smeter-val" id="ng-smeter-text">0.0 dBf</span>
+                                </div>
+                                <canvas id="ng-smeter-canvas" width="284" height="56"></canvas>
+                            </div>
+
+                            <div class="ng-rf-subbar" id="ng-rf-subbar">
+                                <div class="ng-hdr-ind ng-hdr-stereo is-mono" id="ng-ind-stereo" title="Reception mode: Mono">
+                                    <svg class="ng-stereo-svg" viewBox="0 0 36 20" width="27" height="15" aria-hidden="true">
+                                        <circle class="ng-ring-left" cx="13" cy="10" r="6.4" fill="none" stroke-width="2.1" />
+                                        <circle class="ng-ring-right" cx="23" cy="10" r="6.4" fill="none" stroke-width="2.1" />
+                                        <circle class="ng-ring-mono" cx="18" cy="10" r="6.4" fill="none" stroke-width="2.1" />
+                                    </svg>
+                                </div>
+                                <span class="ng-rf-sub-sep" aria-hidden="true">|</span>
+                                <div class="ng-hdr-ind ng-hdr-rds" id="ng-ind-rds" title="RDS Sync">
+                                    <svg class="ng-rds-svg" viewBox="972 476 614 202" width="38" height="13" aria-hidden="true">
+                                        <g fill="currentColor">
+                                            <path d="M 1128.2669,668.67919 L 1068.8212,668.67919 L 1038.6396,598.02804 L 1038.1477,598.02804 L 1023.2592,668.67919 L 975.5124,668.67919 L 1014.2215,484.98621 L 1085.5943,484.98621 C 1121.9072,484.98621 1145.7799,502.28781 1137.5174,541.50712 C 1132.1782,566.84287 1113.4319,588.7782 1086.3878,593.39431 L 1128.2669,668.67919 z M 1044.6131,567.33619 L 1049.2475,567.33619 C 1064.8394,567.33619 1082.9867,564.41148 1087.1983,544.43183 C 1091.4085,524.45218 1074.4945,521.52747 1058.9012,521.52747 L 1054.2682,521.52747 L 1044.6131,567.33619" />
+                                            <path d="M 1156.2637,554.3688 L 1189.9691,553.64643 L 1178.5874,604.77602 L 1146.4677,604.77602 L 1156.2637,554.3688" />
+                                            <path d="M 1231.6536,484.98621 L 1299.3801,484.98621 C 1350.5449,484.98621 1384.2136,525.19217 1373.3252,576.8327 C 1362.4368,628.49084 1311.5891,668.67919 1260.671,668.67919 L 1192.9446,668.67919 L 1231.6536,484.98621 z M 1249.2188,628.24418 L 1259.931,628.24418 C 1288.4381,628.24418 1316.0826,612.65159 1323.6235,576.8327 C 1330.5652,543.93851 1312.7872,525.43883 1282.0785,525.43883 L 1270.8729,525.43883 L 1249.2188,628.24418" />
+                                            <path d="M 1396.3015,554.3688 L 1430.0054,553.64643 L 1418.6068,604.77602 L 1386.5054,604.77602 L 1396.3015,554.3688" />
+                                            <path d="M 1555.5213,532.25728 C 1548.2976,524.94551 1538.114,520.06512 1526.4151,520.06512 C 1517.641,520.06512 1504.8681,525.19217 1502.7186,535.41104 C 1500.4634,546.14085 1512.4963,550.28125 1520.2133,552.9593 L 1531.6303,556.60638 C 1555.6087,564.16482 1572.6284,577.07936 1566.3575,606.80217 C 1562.5166,625.0728 1554.1823,643.83676 1536.9342,656.25797 C 1520.0019,668.43252 1499.6699,673.55958 1481.1533,673.55958 C 1458.0192,673.55958 1437.0007,665.75447 1421.0198,652.6109 L 1449.5974,614.11395 C 1459.323,624.57948 1471.6561,633.10695 1487.9711,633.10695 C 1499.1766,633.10695 1512.3032,627.50419 1515.0334,614.58965 C 1517.8524,601.19941 1500.0575,596.56568 1490.456,593.64097 C 1462.2829,585.1135 1444.1892,577.32602 1451.6765,541.75378 C 1459.5344,504.47253 1491.2312,480.12343 1528.0192,480.12343 C 1546.5357,480.12343 1567.9601,485.95524 1582.337,495.22269 L 1555.5213,532.25728" />
+                                        </g>
+                                    </svg>
+                                </div>
+                                <span class="ng-rf-sub-sep" aria-hidden="true">|</span>
+                                <span class="ng-codec-badge" id="ng-codec-badge">AUTO</span>
+                                <span class="ng-rf-sub-sep" aria-hidden="true">|</span>
+                                <div class="ng-vol-row" title="Audio Volume">
+                                    <svg class="ng-vol-svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                                    </svg>
+                                    <input type="range" class="ng-vol-slider" id="ng-vol-slider" min="0" max="100" value="85" aria-label="Audio volume" />
+                                    <span class="ng-vol-pct" id="ng-vol-pct">85%</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ng-vu-box">
+                        <div class="ng-vu-header"><span>L</span><span style="font-size:10px;color:#7ea2c7;">dB</span><span>R</span></div>
+                        <div class="ng-vu-canvas-wrap">
+                            <canvas id="ng-vu-canvas" width="102" height="158"></canvas>
+                        </div>
+                        <div class="ng-vu-footer"><span>L</span><span class="ng-vu-footer-accent" data-i18n="vu_audio">AUDIO</span><span>R</span></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ROW 2: WIDEBAND RF SPECTRUM & THERMAL WATERFALL -->
+            <section class="ng-spectrum-panel">
+                <div class="ng-panel-header">
+                    <span class="ng-panel-title" data-i18n="panel_spectrum_title">WIDEBAND RF SPECTRUM &amp; WATERFALL</span>
+                    <div class="ng-spec-actions">
+                        <span class="ng-spec-band-pill" id="ng-spectrum-status-text">87.5 - 108.0 MHz</span>
+                        <button type="button" class="ng-spec-pill active" id="ng-spec-rbw-btn" data-i18n-title="spec_rbw_title" title="Spectrum shaping mode">[ RBW 32k ]</button>
+                        <button type="button" class="ng-spec-pill active" id="ng-spec-autoscale-btn" data-i18n-title="spec_auto_title" title="Auto baseline">[ A AUTO ]</button>
+                        <button type="button" class="ng-spec-pill cyan" id="ng-spec-range-btn" data-i18n-title="spec_range_title" title="Vertical dB scale">[ <span id="ng-spec-range-lbl">DYN</span> ]</button>
+                        <button type="button" class="ng-spec-pill" id="ng-spec-hold-btn" data-i18n-title="spec_hold_title" title="Hold / Compare">[ HOLD ]</button>
+                        <button type="button" class="ng-spec-pill" id="ng-spec-wf-btn" data-i18n-title="spec_wf_title" title="Thermal Waterfall">[ WF ]</button>
+                        <button type="button" class="ng-spec-pill" id="ng-spec-pause-btn" hidden data-i18n-title="spec_pause_title" title="Pause Waterfall">[ <span id="ng-spec-pause-ico">||</span> ]</button>
+                        <button type="button" class="ng-spec-pill scan" id="ng-spectrum-scan-btn" data-i18n-title="spec_scan_title" title="Hardware FM band scan">[ SCAN ]</button>
+                    </div>
+                </div>
+                <div class="ng-spectrum-canvas-wrap" id="ng-spectrum-wrap">
+                    <canvas id="ng-rf-spectrum-canvas"></canvas>
+                </div>
+            </section>
+
+            <!-- ROW 3: TEF6686 HARDWARE DX TELEMETRY & AUDIO ANALYZER + RDS AF / EON MATRIX -->
+            <section class="ng-bottom-grid">
+                <div class="ng-mpx-panel ng-dx-panel" id="ng-dx-panel" data-dx-mode="split">
+                    <div class="ng-panel-header ng-dx-header">
+                        <div class="ng-dx-title-group">
+                            <span class="ng-dx-live-dot" id="ng-dx-live-dot" aria-hidden="true"></span>
+                            <span class="ng-panel-title" id="ng-dx-panel-title" data-i18n="panel_dx_title">DX TELEMETRY &amp; AUDIO ANALYZER</span>
+                        </div>
+                        <div class="ng-dx-hdr-right">
+                            <div class="ng-dx-mode-tabs" id="ng-dx-mode-tabs" role="tablist" aria-label="Analyzer View Mode">
+                                <button type="button" class="ng-dx-tab" data-dx-tab="rf" role="tab" aria-selected="false">RF DX</button>
+                                <button type="button" class="ng-dx-tab" data-dx-tab="audio" role="tab" aria-selected="false">AUDIO FFT</button>
+                                <button type="button" class="ng-dx-tab active" data-dx-tab="split" role="tab" aria-selected="true">SPLIT VIEW</button>
+                            </div>
+                            <span class="ng-dx-src-badge" id="ng-dx-src-badge" title="Active telemetry source">TEF6686 · LIVE</span>
+                        </div>
+                    </div>
+
+                    <!-- MODE 1: SPLIT VIEW (TEF6686 Hardware Strip + Audio FFT + Multipath/BW Trace + Stereo Goniometer) -->
+                    <div class="ng-dx-view ng-dx-view-split active" id="ng-dx-view-split">
+                        <div class="ng-dx-hw-strip">
+                            <div class="ng-dx-mini-card" title="TEF6686 IF Carrier Frequency Offset (FM cmd 128)">
+                                <div class="ng-dx-mini-lbl">CARRIER OFFSET</div>
+                                <div class="ng-dx-mini-offset-bar">
+                                    <span class="ng-dx-zero-tick"></span>
+                                    <span class="ng-dx-offset-dot" id="ng-dx-sp-off-dot"></span>
+                                </div>
+                                <div class="ng-dx-mini-val cyan" id="ng-dx-sp-off-val">N/A</div>
+                            </div>
+                            <div class="ng-dx-mini-card" title="TEF6686 Real FM Modulation / Deviation (FM cmd 128 · 100% = 75 kHz)">
+                                <div class="ng-dx-mini-lbl">FM DEVIATION</div>
+                                <div class="ng-dx-mini-dev-track">
+                                    <div class="ng-dx-mini-dev-fill" id="ng-dx-sp-dev-fill"></div>
+                                    <div class="ng-dx-mini-dev-75"></div>
+                                    <div class="ng-dx-mini-dev-pk" id="ng-dx-sp-dev-pk"></div>
+                                </div>
+                                <div class="ng-dx-mini-val" id="ng-dx-sp-dev-val">N/A</div>
+                            </div>
+                            <div class="ng-dx-mini-card" title="TEF6686 Live IF Filter Bandwidth">
+                                <div class="ng-dx-mini-top">
+                                    <span class="ng-dx-mini-lbl">LIVE IF BW</span>
+                                    <span class="ng-dx-pill-auto" id="ng-dx-sp-bw-tag">AUTO</span>
+                                </div>
+                                <div class="ng-dx-mini-big" id="ng-dx-sp-bw-val">-- kHz</div>
+                            </div>
+                            <div class="ng-dx-mini-card" title="TEF6686 RF Front-End AGC Attenuation (FM cmd 132)">
+                                <div class="ng-dx-mini-top">
+                                    <span class="ng-dx-mini-lbl">RF AGC</span>
+                                    <span class="ng-dx-pill-ok" id="ng-dx-sp-agc-tag">OK</span>
+                                </div>
+                                <div class="ng-dx-mini-sub" id="ng-dx-sp-agc-val">IN 0.0 · FB 0.0 dB</div>
+                            </div>
+                            <div class="ng-dx-mini-card" title="TEF6686 Weak-Signal DSP State (FM cmd 134: Stereo Blend / HighCut / SoftMute)">
+                                <div class="ng-dx-mini-lbl">DSP ENGINE</div>
+                                <div class="ng-dx-dsp-trio">
+                                    <div class="ng-dx-dsp-col"><div class="ng-dx-dsp-vbar"><span class="st" id="ng-dx-sp-st-bar"></span></div><span id="ng-dx-sp-st-lbl">ST --</span></div>
+                                    <div class="ng-dx-dsp-col"><div class="ng-dx-dsp-vbar"><span class="hc" id="ng-dx-sp-hc-bar"></span></div><span id="ng-dx-sp-hc-lbl">HC --</span></div>
+                                    <div class="ng-dx-dsp-col"><div class="ng-dx-dsp-vbar"><span class="sm" id="ng-dx-sp-sm-bar"></span></div><span id="ng-dx-sp-sm-lbl">SM --</span></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="ng-dx-split-canvases">
+                            <div class="ng-dx-plot-card">
+                                <div class="ng-dx-plot-hdr">
+                                    <span id="ng-dx-fft-title">AUDIO RTA 31-BAND</span>
+                                    <button type="button" class="ng-dx-style-pill" id="ng-dx-fft-style-btn" data-i18n-title="dx_audio_switch_title" title="Click to switch style: RTA 31-Band → FFT Curve → Stereo Scope">1/3 · RTA LED</button>
+                                </div>
+                                <div class="ng-dx-canvas-box"><canvas id="ng-dx-fft-canvas" class="ng-dx-clickable-canvas" data-i18n-title="dx_audio_switch_title" title="Click to switch style: RTA 31-Band → FFT Curve → Stereo Scope"></canvas></div>
+                            </div>
+                            <div class="ng-dx-plot-card">
+                                <div class="ng-dx-plot-hdr"><span>MULTIPATH &amp; IF BW (60s)</span><small id="ng-dx-trace-meta">WAM · BW · RDS</small></div>
+                                <div class="ng-dx-canvas-box"><canvas id="ng-dx-trace-canvas"></canvas></div>
+                            </div>
+                            <div class="ng-dx-plot-card ng-dx-gonio-card">
+                                <div class="ng-dx-plot-hdr"><span>STEREO PHASE</span><small id="ng-dx-corr-val">0.00</small></div>
+                                <div class="ng-dx-canvas-box"><canvas id="ng-dx-gonio-canvas"></canvas></div>
+                                <div class="ng-dx-corr-bar">
+                                    <span>-1</span>
+                                    <div class="ng-dx-corr-track">
+                                        <span class="ng-dx-corr-mid"></span>
+                                        <span class="ng-dx-corr-marker" id="ng-dx-corr-marker"></span>
+                                    </div>
+                                    <span>+1</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- MODE 2: RF DX FULL HARDWARE TELEMETRY -->
+                    <div class="ng-dx-view ng-dx-view-rf" id="ng-dx-view-rf" hidden>
+                        <div class="ng-dx-rf-left">
+                            <div class="ng-dx-rf-gauge-card">
+                                <div class="ng-dx-rf-gauge-hdr">
+                                    <span>IF CARRIER OFFSET (CENTER TUNING)</span>
+                                    <strong class="cyan" id="ng-dx-rf-off-val">N/A</strong>
+                                </div>
+                                <div class="ng-dx-canvas-box ng-dx-h-off"><canvas id="ng-dx-rf-offset-canvas"></canvas></div>
+                            </div>
+                            <div class="ng-dx-rf-gauge-card">
+                                <div class="ng-dx-rf-gauge-hdr">
+                                    <span>FM MODULATION / DEVIATION</span>
+                                    <strong id="ng-dx-rf-dev-val">N/A</strong>
+                                </div>
+                                <div class="ng-dx-canvas-box ng-dx-h-dev"><canvas id="ng-dx-rf-dev-canvas"></canvas></div>
+                            </div>
+                            <div class="ng-dx-rf-gauge-card ng-dx-rf-trace-card">
+                                <div class="ng-dx-rf-gauge-hdr">
+                                    <span>MULTIPATH &amp; DYNAMIC IF FILTER (60s)</span>
+                                    <span class="ng-dx-legend"><i class="leg-wam"></i>WAM % <i class="leg-bw"></i>IF BW kHz <i class="leg-rds"></i>RDS ERR</span>
+                                </div>
+                                <div class="ng-dx-canvas-box"><canvas id="ng-dx-rf-trace-canvas"></canvas></div>
+                            </div>
+                        </div>
+                        <div class="ng-dx-rf-right">
+                            <div class="ng-dx-dsp-card">
+                                <div class="ng-dx-dsp-top"><span>RF AGC ATTEN</span><div><strong id="ng-dx-rf-agc-val">0.0 dB</strong> <span class="ng-dx-pill-ok" id="ng-dx-rf-agc-pill">LINEAR</span></div></div>
+                                <div class="ng-dx-dsp-sub" id="ng-dx-rf-agc-sub">IN 0.0 · FB 0.0 dB</div>
+                                <div class="ng-dx-bar-track"><div class="ng-dx-bar-fill agc" id="ng-dx-rf-agc-bar"></div></div>
+                            </div>
+                            <div class="ng-dx-dsp-card">
+                                <div class="ng-dx-dsp-top"><span>LIVE IF BW</span><div><span class="ng-dx-pill-auto" id="ng-dx-rf-bw-pill">AUTO</span> <strong id="ng-dx-rf-bw-val">-- kHz</strong></div></div>
+                                <div class="ng-dx-dsp-sub" id="ng-dx-rf-bw-sub">56 – 311 kHz</div>
+                                <div class="ng-dx-bar-track"><div class="ng-dx-bar-fill bw" id="ng-dx-rf-bw-bar"></div></div>
+                            </div>
+                            <div class="ng-dx-dsp-card">
+                                <div class="ng-dx-dsp-top"><span>STEREO BLEND</span><strong id="ng-dx-rf-st-val">N/A</strong></div>
+                                <div class="ng-dx-dsp-sub">MONO → FULL STEREO</div>
+                                <div class="ng-dx-bar-track"><div class="ng-dx-bar-fill st" id="ng-dx-rf-st-bar"></div></div>
+                            </div>
+                            <div class="ng-dx-dsp-card">
+                                <div class="ng-dx-dsp-top"><span>HIGHCUT DSP</span><strong id="ng-dx-rf-hc-val">N/A</strong></div>
+                                <div class="ng-dx-dsp-sub" id="ng-dx-rf-hc-sub">15 kHz → 3 kHz</div>
+                                <div class="ng-dx-bar-track"><div class="ng-dx-bar-fill hc" id="ng-dx-rf-hc-bar"></div></div>
+                            </div>
+                            <div class="ng-dx-dsp-card">
+                                <div class="ng-dx-dsp-top"><span>SOFTMUTE</span><strong id="ng-dx-rf-sm-val">N/A</strong></div>
+                                <div class="ng-dx-dsp-sub" id="ng-dx-rf-sm-sub">OFF</div>
+                                <div class="ng-dx-bar-track"><div class="ng-dx-bar-fill sm" id="ng-dx-rf-sm-bar"></div></div>
+                            </div>
+                            <div class="ng-dx-dsp-card">
+                                <div class="ng-dx-dsp-top"><span>RDS BLOCKS</span><span class="ng-dx-pill-ok" id="ng-dx-rf-rds-sync">IDLE</span></div>
+                                <div class="ng-dx-rds-blocks">
+                                    <span class="ng-dx-rblk" id="ng-dx-rblk-a">A:-</span>
+                                    <span class="ng-dx-rblk" id="ng-dx-rblk-b">B:-</span>
+                                    <span class="ng-dx-rblk" id="ng-dx-rblk-c">C:-</span>
+                                    <span class="ng-dx-rblk" id="ng-dx-rblk-d">D:-</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- MODE 3: FULL AUDIO FFT + LARGE STEREO PHASE GONIOMETER -->
+                    <div class="ng-dx-view ng-dx-view-audio" id="ng-dx-view-audio" hidden>
+                        <div class="ng-dx-plot-card ng-dx-aud-fft-card">
+                            <div class="ng-dx-plot-hdr">
+                                <span id="ng-dx-aud-title">REAL AUDIO RTA (25 Hz – 16 kHz)</span>
+                                <div class="ng-dx-plot-hdr-right">
+                                    <button type="button" class="ng-dx-style-pill" id="ng-dx-aud-style-btn" data-i18n-title="dx_audio_switch_title" title="Click to switch style: RTA 31-Band → FFT Curve → Stereo Scope">1/3 · RTA 31-BAND LED</button>
+                                    <small id="ng-dx-aud-meta">48 kHz · LIVE</small>
+                                </div>
+                            </div>
+                            <div class="ng-dx-canvas-box"><canvas id="ng-dx-aud-fft-canvas" class="ng-dx-clickable-canvas" data-i18n-title="dx_audio_switch_title" title="Click to switch style: RTA 31-Band → FFT Curve → Stereo Scope"></canvas></div>
+                        </div>
+                        <div class="ng-dx-plot-card ng-dx-aud-gonio-card">
+                            <div class="ng-dx-plot-hdr"><span>STEREO PHASE GONIOMETER</span><small id="ng-dx-aud-corr-val">0.00</small></div>
+                            <div class="ng-dx-canvas-box"><canvas id="ng-dx-aud-gonio-canvas"></canvas></div>
+                            <div class="ng-dx-corr-bar">
+                                <span>-1</span>
+                                <div class="ng-dx-corr-track">
+                                    <span class="ng-dx-corr-mid"></span>
+                                    <span class="ng-dx-corr-marker" id="ng-dx-aud-corr-marker"></span>
+                                </div>
+                                <span>+1</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ng-eon-panel">
+                    <div class="ng-panel-header">
+                        <span class="ng-panel-title" data-i18n="panel_af_eon_title">RDS AF / EON MATRIX</span>
+                        <span class="ng-panel-meta" id="ng-eon-meta">AF: STANDBY | EON: STANDBY</span>
+                    </div>
+                    <div class="ng-eon-split-body">
+                        <div class="ng-eon-main-col">
+                            <div class="ng-af-zone">
+                                <div class="ng-af-hdr">
+                                    <span class="ng-af-lbl">AF <span class="ng-af-method" id="ng-af-method">0A</span></span>
+                                    <span class="ng-af-count" id="ng-af-count">STANDBY</span>
+                                </div>
+                                <div class="ng-af-slots" id="ng-af-slots" aria-label="Alternative Frequencies">
+                                    <span class="ng-af-slot-empty">--.-</span>
+                                    <span class="ng-af-slot-empty">--.-</span>
+                                    <span class="ng-af-slot-empty">--.-</span>
+                                    <span class="ng-af-slot-empty">--.-</span>
+                                </div>
+                            </div>
+                            <div class="ng-eon-table-wrap">
+                                <table class="ng-eon-table">
+                                    <thead>
+                                        <tr>
+                                            <th>PI</th>
+                                            <th data-i18n="col_ps_name">PS NAME</th>
+                                            <th data-i18n="col_mapped_freq">MAPPED FREQ</th>
+                                            <th>PTY</th>
+                                            <th data-i18n="col_flags">FLAGS</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="ng-eon-tbody">
+                                        <tr>
+                                            <td colspan="5" class="ng-eon-standby" data-i18n="eon_standby">-- No live EON groups (14A/14B) --</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="ng-rds-extra-stack">
+                            <div class="ng-rds-extra-card">
+                                <div class="ng-rds-kv"><span class="ng-rds-k">PTYN</span><span class="ng-rds-v is-na" id="ng-ptyn">N/A</span></div>
+                                <div class="ng-rds-kv"><span class="ng-rds-k">ECC</span><span class="ng-rds-v is-na" id="ng-ecc">N/A</span></div>
+                                <div class="ng-rds-kv"><span class="ng-rds-k">LIC</span><span class="ng-rds-v is-na" id="ng-lic">N/A</span></div>
+                                <div class="ng-rds-kv"><span class="ng-rds-k">PIN</span><span class="ng-rds-v is-na" id="ng-pin">N/A</span></div>
+                            </div>
+                            <div class="ng-rds-extra-card">
+                                <div class="ng-rds-di"><span class="ng-rds-k" data-i18n="rds_di_dynpty">Dynamic PTY</span><span class="ng-di-led" id="ng-di-dynpty"></span></div>
+                                <div class="ng-rds-di"><span class="ng-rds-k" data-i18n="rds_di_artif">Artif. head</span><span class="ng-di-led" id="ng-di-artif"></span></div>
+                                <div class="ng-rds-di"><span class="ng-rds-k" data-i18n="rds_di_comp">Compressed</span><span class="ng-di-led" id="ng-di-comp"></span></div>
+                                <div class="ng-rds-di"><span class="ng-rds-k" data-i18n="rds_di_stereo">Has stereo</span><span class="ng-di-led" id="ng-di-stereo"></span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- ================================================================
+             VIEW 2: DAB+ BAND III V2 COCKPIT
+             ================================================================ -->
+        <section class="ng-view-section" id="view-dab">
+            <div class="ng-dab-a-shell">
+                <div class="ng-dab-a-hero">
+                    <div class="ng-dab-a-left">
+                        <div class="ng-dab-a-radar-row">
+                            <div class="ng-dab-a-dial-wrap" title="DAB+ Signal Lock SNR Radar">
+                                <svg class="ng-dab-a-dial-svg" viewBox="0 0 180 180" aria-hidden="true">
+                                    <defs>
+                                        <linearGradient id="dabSnrArcGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                            <stop offset="0%" stop-color="#00f0ff" />
+                                            <stop offset="55%" stop-color="#28f78d" />
+                                            <stop offset="100%" stop-color="#ffb830" />
+                                        </linearGradient>
+                                    </defs>
+                                    <circle cx="90" cy="90" r="82" fill="rgba(4, 12, 26, 0.85)" stroke="rgba(0, 240, 255, 0.25)" stroke-width="1.2" />
+                                    <circle cx="90" cy="90" r="64" fill="none" stroke="rgba(0, 240, 255, 0.16)" stroke-width="1" stroke-dasharray="3 3" />
+                                    <circle cx="90" cy="90" r="42" fill="none" stroke="rgba(0, 240, 255, 0.14)" stroke-width="1" />
+                                    <circle id="ng-dab-dial-arc" cx="90" cy="90" r="82" fill="none" stroke="url(#dabSnrArcGrad)" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="515.22" stroke-dashoffset="515.22" transform="rotate(-90 90 90)" />
+                                    <g id="ng-dab-dial-needle" transform="rotate(0 90 90)">
+                                        <line x1="90" y1="90" x2="90" y2="24" stroke="#ffb830" stroke-width="2" stroke-linecap="round" />
+                                        <polygon points="90,18 86,28 94,28" fill="#ffb830" />
+                                        <circle cx="90" cy="90" r="4" fill="#00f0ff" />
+                                    </g>
+                                </svg>
+                                <div class="ng-dab-a-dial-readout">
+                                    <span id="ng-dab-dial-snr">--</span>
+                                    <small>dB SNR</small>
+                                </div>
+                            </div>
+
+                            <div class="ng-dab-a-txmeta">
+                                <div class="ng-dab-a-txrow"><span class="ng-dab-a-k">MUX</span><strong class="ng-dab-a-txval" id="ng-dab-radar-mux">STANDBY</strong></div>
+                                <div class="ng-dab-a-txrow"><span class="ng-dab-a-k">EID</span><strong class="ng-dab-a-mono" id="ng-dab-eid">0x----</strong></div>
+                                <div class="ng-dab-a-txrow"><span class="ng-dab-a-k">ECC</span><strong class="ng-dab-a-mono" id="ng-dab-ecc">--</strong></div>
+                                <div class="ng-dab-a-status-leds">
+                                    <span class="ng-dab-pill" id="ng-dab-usb-pill" data-i18n="dab_usb_checking">USB: ...</span>
+                                    <span class="ng-dab-pill" id="ng-dab-engine-pill">ENGINE: ...</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="ng-dab-a-hwbar">
+                            <select class="ng-hw-select" id="ng-dab-device-select" title="Select RTL-SDR USB stick">
+                                <option value="" data-i18n="dab_usb_auto_opt">Auto RTL-SDR</option>
+                            </select>
+                            <button type="button" class="ng-hw-btn ng-dab-a-hwtrig" id="ng-dab-hw-drawer-btn" title="RTL-SDR Hardware &amp; Engine Controls">
+                                <span id="ng-dab-agc-badge">SW AGC</span>
+                                <span class="ng-dab-a-hwsep">|</span>
+                                <span id="ng-dab-live-gain">-- dB</span>
+                            </button>
+                        </div>
+
+                        <div class="ng-dab-a-drawer" id="ng-dab-hw-drawer" hidden>
+                            <div class="ng-dab-a-drawer-hdr">
+                                <span data-i18n="dab_hw_drawer_title">RTL-SDR HARDWARE &amp; ENGINE</span>
+                                <button type="button" class="ng-hdr-btn" id="ng-dab-hw-close">✕</button>
+                            </div>
+                            <div class="ng-dab-engine-btns">
+                                <button type="button" class="ng-step-btn" id="ng-dab-engine-start">START</button>
+                                <button type="button" class="ng-step-btn" id="ng-dab-engine-stop">STOP</button>
+                                <button type="button" class="ng-step-btn" id="ng-dab-engine-restart">RESTART</button>
+                                <button type="button" class="ng-step-btn" id="ng-dab-refresh-usb">USB</button>
+                            </div>
+                            <div class="ng-dab-hw-subinfo" id="ng-dab-tuner-info">Tuner: -</div>
+                            <div class="ng-dab-agc-group" id="ng-dab-agc-group">
+                                <button type="button" class="ng-dab-agc-btn active" data-agc="software">SW AGC</button>
+                                <button type="button" class="ng-dab-agc-btn" data-agc="hardware">DEVICE</button>
+                                <button type="button" class="ng-dab-agc-btn" data-agc="manual">MANUAL</button>
+                            </div>
+                            <div class="ng-dab-hw-subinfo" id="ng-dab-agc-desc" data-i18n="dab_agc_sw_desc">Software AGC active — dynamic RF adaptation</div>
+                            <div class="ng-dab-gain-row">
+                                <span class="ng-dab-hw-subinfo" data-i18n="dab_gain_short">Gain</span>
+                                <button type="button" class="ng-step-btn" id="ng-dab-gain-minus">-</button>
+                                <input type="range" id="ng-dab-gain-slider" min="0" max="15" step="1" value="8" />
+                                <button type="button" class="ng-step-btn" id="ng-dab-gain-plus">+</button>
+                                <strong class="ng-dab-hw-subinfo" id="ng-dab-gain-idx-lbl">Idx 8</strong>
+                            </div>
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                                <button type="button" class="ng-step-btn" id="ng-dab-logs-toggle" data-i18n="dab_logs_toggle">ENGINE LOG</button>
+                                <span class="ng-dab-hw-subinfo" id="ng-dab-hw-msg"></span>
+                            </div>
+                            <pre class="ng-dab-log-box" id="ng-dab-log-box" hidden></pre>
+                        </div>
+                    </div>
+
+                    <div class="ng-dab-a-center">
+                        <div class="ng-bracket-arc left" aria-hidden="true"></div>
+                        <div class="ng-bracket-arc right" aria-hidden="true"></div>
+
+                        <div class="ng-dab-a-topstage">
+                            <button type="button" class="ng-audio-btn ng-audio-solo ng-dab-a-livebtn" id="ng-dab-play-btn" aria-label="Play or Stop DAB+ Audio" title="Start / Stop Live DAB+ Audio">
+                                <span class="ng-audio-ring" aria-hidden="true"></span>
+                                <span class="ng-audio-core">
+                                    <span id="ng-dab-play-icon">▶</span>
+                                    <span class="ng-audio-simple-txt" id="ng-dab-play-txt" data-i18n="audio_live">LIVE</span>
+                                </span>
+                            </button>
+
+                            <div class="ng-dab-a-readout">
+                                <div class="ng-dab-a-freqline">
+                                    <span class="ng-dab-a-blk" id="ng-dab-block">11B</span>
+                                    <span class="ng-dab-a-mhz" id="ng-dab-freq">218.640 MHz</span>
+                                    <button type="button" class="ng-freq-lock-btn ng-dab-lock-btn is-locked" id="ng-dab-lock-btn" hidden aria-label="Tuner locked for guests — click to enter Tune Password" title="Tuner locked for guests — click to enter Tune Password">
+                                        <svg class="ng-lock-svg ng-lock-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <rect x="4" y="11" width="16" height="10" rx="2.5" />
+                                            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                                            <circle cx="12" cy="16" r="1.25" fill="currentColor" stroke="none" />
+                                        </svg>
+                                        <svg class="ng-lock-svg ng-lock-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <rect x="4" y="11" width="16" height="10" rx="2.5" />
+                                            <path d="M8 11V7a4 4 0 0 1 7.6-1.7" />
+                                            <circle cx="12" cy="16" r="1.25" fill="currentColor" stroke="none" />
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="ng-dab-a-station" id="ng-dab-svc-name" data-i18n="dab_svc_wait">WAITING FOR DAB+ SIGNAL</div>
+                                <div class="ng-dab-a-muxsub"><span>MUX: </span><strong id="ng-dab-ens">STANDBY</strong></div>
+                            </div>
+
+                            <div class="ng-dab-slide-box is-empty" id="ng-dab-slide-box" title="MOT Slideshow" aria-hidden="true">
+                                <img id="ng-dab-slide-img" alt="" decoding="async" hidden />
+                                <div class="ng-dab-slide-placeholder" id="ng-dab-slide-placeholder" hidden></div>
+                            </div>
+                        </div>
+
+                        <div class="ng-dab-a-codecstrip">
+                            <span class="ng-dab-cpill c-cyan" id="ng-dab-c-codec">DAB+</span>
+                            <span class="ng-dab-cpill c-green" id="ng-dab-c-kbps">-- kbps</span>
+                            <span class="ng-dab-cpill c-cyan" id="ng-dab-c-khz">-- kHz</span>
+                            <span class="ng-dab-cpill c-green" id="ng-dab-c-mode">--</span>
+                            <span class="ng-dab-cpill c-gold" id="ng-dab-c-eep">EEP --</span>
+                            <span class="ng-dab-cpill c-blue" id="ng-dab-c-subch">SubCh --</span>
+                        </div>
+
+                        <div class="ng-dab-a-dlsrow">
+                            <div class="ng-rt-banner"><span class="ng-rt-text" id="ng-dab-dls" data-i18n="dab_dls_pick">Select a DAB+ service to decode DLS / DL+...</span></div>
+                            <div class="ng-dab-dlplus-tags" id="ng-dab-dlplus-tags"></div>
+                        </div>
+
+                        <div class="ng-dab-a-tunebar">
+                            <div class="ng-dab-a-blkctrl">
+                                <button type="button" class="ng-step-btn" id="ng-dab-prev" title="Previous block">◀</button>
+                                <select class="ng-hw-select" id="ng-dab-block-select" aria-label="DAB+ Block"></select>
+                                <button type="button" class="ng-step-btn" id="ng-dab-next" title="Next block">▶</button>
+                            </div>
+                            <button type="button" class="ng-hw-btn ng-hw-cyan" id="ng-dab-scan-btn" data-i18n="dab_scan_band">SCAN BAND III</button>
+                            <button type="button" class="ng-hw-btn" id="ng-dab-biast-btn" data-i18n="dab_biast_lbl">BIAS-T</button>
+                            <button type="button" class="ng-hw-btn" id="ng-dab-matrix-toggle">5A–13F</button>
+                        </div>
+
+                        <audio id="ng-dab-audio" preload="none" hidden></audio>
+                    </div>
+
+                    <div class="ng-dab-a-right">
+                        <div class="ng-dab-a-telem">
+                            <span class="ng-dab-pill" id="ng-dab-sync-pill">NO SYNC</span>
+
+                            <div class="ng-dab-a-metrics">
+                                <div class="ng-dab-a-mrow"><span>SNR:</span><strong id="ng-dab-snr">-- dB</strong></div>
+                                <div class="ng-dab-a-mrow"><span>RF:</span><strong id="ng-dab-rf-level">-- dBm</strong></div>
+                                <div class="ng-dab-a-mrow"><span>OFFSET:</span><strong id="ng-dab-offset">-- Hz</strong></div>
+                            </div>
+
+                            <div class="ng-dab-a-snrmeter">
+                                <span class="ng-dab-a-mlbl">SNR</span>
+                                <canvas id="ng-dab-snr-canvas" width="236" height="20"></canvas>
+                            </div>
+
+                            <div class="ng-dab-a-fecbars">
+                                <div class="ng-dab-a-fbar-row">
+                                    <span>FIB OK</span>
+                                    <div class="ng-dab-a-ftrack"><div class="ng-dab-a-ffill ok" id="ng-dab-fib-fill"></div></div>
+                                </div>
+                                <div class="ng-dab-a-fbar-row">
+                                    <span>MSC FEC</span>
+                                    <div class="ng-dab-a-ftrack"><div class="ng-dab-a-ffill ok" id="ng-dab-msc-fill"></div></div>
+                                </div>
+                            </div>
+
+                            <div class="ng-dab-a-volbar">
+                                <span class="ng-dab-a-sttxt" id="ng-dab-status">READY</span>
+                                <div class="ng-vol-row">
+                                    <input type="range" class="ng-vol-slider" id="ng-dab-vol-slider" min="0" max="100" value="85" aria-label="DAB+ volume" />
+                                    <span class="ng-vol-pct" id="ng-dab-vol-val">85%</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="ng-vu-box">
+                            <div class="ng-vu-header"><span>L</span><span>dB</span><span>R</span></div>
+                            <div class="ng-vu-canvas-wrap">
+                                <canvas id="ng-dab-vu-canvas" width="102" height="162"></canvas>
+                            </div>
+                            <div class="ng-vu-footer"><span>L</span><span class="ng-vu-footer-accent" data-i18n="vu_audio">AUDIO</span><span>R</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ng-dab-scan-bar" id="ng-dab-scan-progress-wrap" hidden>
+                    <div class="ng-dab-scan-meta">
+                        <span id="ng-dab-scan-label">Scanning Band III...</span>
+                        <span id="ng-dab-scan-stats">0/38 · 0 mux · 0 services</span>
+                    </div>
+                    <div class="ng-dab-progress-track">
+                        <div class="ng-dab-progress-fill" id="ng-dab-scan-progress-fill"></div>
+                    </div>
+                </div>
+
+                <div class="ng-dab-subcard" id="ng-dab-matrix-wrap" hidden>
+                    <div class="ng-dab-block-matrix" id="ng-dab-block-matrix"></div>
+                </div>
+
+                <div class="ng-spectrum-panel ng-dab-a-spec-panel">
+                    <div class="ng-panel-header">
+                        <span class="ng-panel-title" data-i18n="dab_spec_title">BAND III RF SPECTRUM ANALYZER (174–240 MHz)</span>
+                        <span class="ng-panel-meta" id="ng-dab-spec-meta" data-i18n="dab_spec_hint">DAB+ 1.536 MHz OFDM Profile · Click block to tune</span>
+                    </div>
+                    <div class="ng-dab-a-spec-wrap">
+                        <canvas id="ng-dab-spec-canvas"></canvas>
+                        <canvas id="ng-dab-wf-canvas"></canvas>
+                    </div>
+                </div>
+
+                <div class="ng-dab-a-bottom">
+                    <div class="ng-dab-subcard ng-dab-a-ofdm-card">
+                        <div class="ng-panel-header">
+                            <span class="ng-panel-title" data-i18n="dab_ofdm_title">OFDM SIGNAL ANALYSIS</span>
+                            <div class="ng-dab-v2-fec-strip">
+                                <span class="ng-dab-v2-fec-chip" id="ng-dab-tii-badge">EID: -- · ECC: --</span>
+                                <span class="ng-dab-v2-fec-chip" id="ng-dab-rs-badge">RS ERR: --</span>
+                                <span class="ng-dab-v2-fec-chip" id="ng-dab-msc-badge">MSC: --</span>
+                                <span class="ng-dab-v2-fec-chip" id="ng-dab-fec-fib">FIB: --</span>
+                            </div>
+                        </div>
+                        <div class="ng-dab-a-ofdm-plots">
+                            <div class="ng-dab-v2-plot-box">
+                                <span class="ng-dab-v2-plot-lbl" data-i18n="dab_iq_lbl">DQPSK 4-CLUSTER IQ</span>
+                                <canvas id="ng-dab-const-canvas"></canvas>
+                            </div>
+                            <div class="ng-dab-v2-plot-box">
+                                <span class="ng-dab-v2-plot-lbl" data-i18n="dab_trace_lbl">SNR &amp; FEC STABILITY TRACE</span>
+                                <canvas id="ng-dab-cir-canvas"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ng-dab-subcard">
+                        <div class="ng-panel-header">
+                            <span class="ng-panel-title"><span data-i18n="dab_matrix_title">MULTIPLEX SERVICE MATRIX</span> (<span id="ng-dab-svc-count">0</span>)</span>
+                            <div class="ng-dab-v2-tabs">
+                                <button type="button" class="ng-dab-v2-tabbtn active" id="ng-dab-tab-stations" data-i18n="dab_tab_stations">Stations</button>
+                                <button type="button" class="ng-dab-v2-tabbtn" id="ng-dab-tab-muxes">
+                                    <span data-i18n="dab_tab_muxes">Saved Muxes</span>
+                                    <span class="ng-dab-count-badge" id="ng-dab-mux-count">0</span>
+                                </button>
+                                <button type="button" class="ng-step-btn" id="ng-dab-clear-cache" data-i18n-title="dab_clear_cache_title" title="Clear saved multiplex list (Admin)">CLR</button>
+                            </div>
+                        </div>
+
+                        <div id="ng-dab-panel-stations">
+                            <div class="ng-dab-a-tblhdr">
+                                <span>#</span>
+                                <span>SERVICE</span>
+                                <span>CODEC</span>
+                                <span>RATE</span>
+                                <span>SUBCH</span>
+                                <span style="text-align:right;">SID</span>
+                            </div>
+                            <div class="ng-service-list" id="ng-dab-services">
+                                <div class="ng-service-item is-empty" data-i18n="dab_svc_empty_wait">Select a DAB+ block with signal or run Band III Scan...</div>
+                            </div>
+                        </div>
+
+                        <div id="ng-dab-panel-muxes" hidden>
+                            <div class="ng-service-list" id="ng-dab-muxes">
+                                <div class="ng-service-item is-empty" data-i18n="dab_mux_none">No DAB+ multiplex saved yet.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================================================================
+             VIEW 3: MAPS PREVIEW (COMING IN NEXT BETA UPDATE)
+             ================================================================ -->
+        <section class="ng-view-section" id="view-maps">
+            <div class="ng-panel-card">
+                <div class="ng-panel-header">
+                    <span class="ng-panel-title" data-i18n="panel_maps_title">LOCAL LEAFLET MAPS (TX MAP &amp; NEXTGEN MAP)</span>
+                    <span class="ng-panel-meta" data-i18n="panel_maps_meta">Coming in next Beta update (offline-safe, user-supplied TX &amp; optional CARTO key)</span>
+                </div>
+                <p class="ng-placeholder-note">Local TX Map &amp; NextGen Server Map (Leaflet + configurable CARTO key / offline-safe local TX database) will be enabled in the next Beta update.</p>
+            </div>
+        </section>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="ng-modal-backdrop" id="ng-settings-modal" hidden>
+        <div class="ng-modal-card" role="dialog" aria-modal="true">
+            <div class="ng-modal-hdr">
+                <span data-i18n="settings_title">UI &amp; AUDIO SETTINGS</span>
+                <button type="button" class="ng-hdr-btn" id="ng-settings-close">✕</button>
+            </div>
+            <label class="ng-field-row">
+                <span data-i18n="settings_audio_mode">FM Audio Stream Mode</span>
+                <select class="ng-input" id="ng-set-audio-mode">
+                    <option value="auto" data-i18n="settings_audio_auto">AUTO (Low-latency Opus WS via WebCodecs / local WASM, MP3 fallback)</option>
+                    <option value="opus" data-i18n="settings_audio_opus">Opus WS (/ws binary — WebCodecs / local WASM)</option>
+                    <option value="mp3" data-i18n="settings_audio_mp3">MP3 HTTP (/api/audio/mp3)</option>
+                </select>
+            </label>
+            <label class="ng-field-row">
+                <span data-i18n="settings_smeter_unit">S-Meter Signal Unit</span>
+                <select class="ng-input" id="ng-set-unit">
+                    <option value="dbf">dBf</option>
+                    <option value="dbuv">dBµV</option>
+                    <option value="dbm">dBm</option>
+                </select>
+            </label>
+            <label class="ng-field-row">
+                <span data-i18n="settings_language">Interface Language</span>
+                <select class="ng-input" id="ng-set-lang">
+                    <option value="en">English (EN)</option>
+                    <option value="ro">Romana (RO)</option>
+                </select>
+            </label>
+            <p class="ng-placeholder-note" id="ng-set-audio-diag">Audio pipeline: -</p>
+            <div class="ng-modal-actions">
+                <button type="button" class="ng-hdr-btn" id="ng-settings-done" data-i18n="settings_close">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sign-In Modal (for Guest / Tune users; Admin signs in and launches full Admin Console) -->
+    <div class="ng-modal-backdrop" id="ng-auth-modal" hidden>
+        <form class="ng-modal-card" id="ng-auth-form" role="dialog" aria-modal="true">
+            <div class="ng-modal-hdr">
+                <span data-i18n="auth_title">AUTHENTICATION (ADMIN / TUNE)</span>
+                <button type="button" class="ng-hdr-btn" id="ng-auth-close">✕</button>
+            </div>
+            <p class="ng-placeholder-note"><span data-i18n="auth_role_lbl">Current role</span>: <strong id="ng-auth-role">GUEST</strong></p>
+            <label class="ng-field-row">
+                <span data-i18n="auth_password">Admin or Tune password</span>
+                <input type="password" class="ng-input" id="ng-auth-pass" autocomplete="current-password" />
+            </label>
+            <p class="ng-placeholder-note" id="ng-auth-msg"></p>
+            <div class="ng-modal-actions">
+                <button type="button" class="ng-hdr-btn is-admin" id="ng-auth-open-admin" hidden data-i18n="auth_open_admin">Open Admin Console</button>
+                <button type="button" class="ng-hdr-btn" id="ng-auth-logout" hidden data-i18n="auth_signout">Sign Out</button>
+                <button type="submit" class="ng-hdr-btn is-admin" data-i18n="auth_signin">Sign In</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- ====================================================================
+         FULL 5-TAB ADMIN CONSOLE MODAL (STEP 5c)
+         ==================================================================== -->
+    <div class="ng-admin-backdrop" id="ng-admin-modal" hidden>
+        <div class="ng-admin-shell" role="dialog" aria-modal="true" aria-label="Admin Console">
+            <!-- Left Sidebar -->
+            <aside class="ng-admin-sidebar">
+                <div class="ng-admin-brand">
+                    <span class="ng-admin-brand-title" data-i18n="adm_title">ADMIN CONSOLE</span>
+                    <span class="ng-admin-brand-sub" id="ng-adm-version">FM-DX NextGen</span>
+                </div>
+
+                <nav class="ng-admin-nav">
+                    <button type="button" class="ng-admin-tab active" data-adm-tab="adm-pane-dash">
+                        <span class="ng-admin-tab-num">01</span>
+                        <span data-i18n="adm_tab_dash">Dashboard &amp; Console</span>
+                    </button>
+                    <button type="button" class="ng-admin-tab" data-adm-tab="adm-pane-tuner">
+                        <span class="ng-admin-tab-num">02</span>
+                        <span data-i18n="adm_tab_tuner">Tuner FM &amp; Antennas</span>
+                    </button>
+                    <button type="button" class="ng-admin-tab" data-adm-tab="adm-pane-audio">
+                        <span class="ng-admin-tab-num">03</span>
+                        <span data-i18n="adm_tab_audio_dab">Audio &amp; DAB+</span>
+                    </button>
+                    <button type="button" class="ng-admin-tab" data-adm-tab="adm-pane-station">
+                        <span class="ng-admin-tab-num">04</span>
+                        <span data-i18n="adm_tab_station">Station, QTH &amp; TX</span>
+                    </button>
+                    <button type="button" class="ng-admin-tab" data-adm-tab="adm-pane-security">
+                        <span class="ng-admin-tab-num">05</span>
+                        <span data-i18n="adm_tab_security">Security &amp; Users</span>
+                    </button>
+                </nav>
+
+                <div class="ng-admin-side-foot">
+                    <button type="button" class="ng-admin-btn danger" id="ng-adm-logout-btn" data-i18n="adm_signout">Sign Out</button>
+                    <button type="button" class="ng-admin-btn" id="ng-adm-close-btn" data-i18n="adm_close">Close</button>
+                </div>
+            </aside>
+
+            <!-- Right Content Area -->
+            <div class="ng-admin-main">
+                <div class="ng-admin-topbar">
+                    <span class="ng-admin-topbar-title" id="ng-adm-topbar-title">01 // DASHBOARD &amp; LIVE CONSOLE</span>
+                    <button type="button" class="ng-hdr-btn" id="ng-adm-top-close">✕</button>
+                </div>
+
+                <div class="ng-admin-body">
+                    <!-- TAB 01: DASHBOARD & LIVE CONSOLE -->
+                    <section class="ng-admin-pane active" id="adm-pane-dash">
+                        <div class="ng-admin-stat-grid">
+                            <div class="ng-admin-stat"><span>PLATFORM / PORT</span><strong id="ng-adm-st-sys">-</strong></div>
+                            <div class="ng-admin-stat"><span>FM TUNER</span><strong id="ng-adm-st-tuner">-</strong></div>
+                            <div class="ng-admin-stat"><span>AUDIO PIPELINE</span><strong id="ng-adm-st-audio">-</strong></div>
+                            <div class="ng-admin-stat"><span>DAB+ ENGINE</span><strong id="ng-adm-st-dab">-</strong></div>
+                            <div class="ng-admin-stat"><span>LOCAL TX DB</span><strong id="ng-adm-st-tx">0</strong></div>
+                            <div class="ng-admin-stat"><span>WS CLIENTS / MODE</span><strong id="ng-adm-st-net">-</strong></div>
+                        </div>
+
+                        <div class="ng-admin-card">
+                            <div class="ng-admin-card-hdr">
+                                <span class="ng-admin-card-title">QUICK ACTIONS</span>
+                                <div class="ng-admin-actions">
+                                    <button type="button" class="ng-admin-btn primary" id="ng-adm-reconnect-btn">Reconnect Tuner &amp; Audio</button>
+                                    <button type="button" class="ng-admin-btn" id="ng-adm-refresh-all-btn">Refresh Status</button>
+                                </div>
+                            </div>
+                            <p class="ng-admin-note">All configuration changes are persisted atomically to <code>data/config.json</code> outside <code>public/</code>.</p>
+                        </div>
+
+                        <div class="ng-admin-card">
+                            <div class="ng-admin-card-hdr">
+                                <span class="ng-admin-card-title">LIVE SERVER CONSOLE (AUTO-REDACTED)</span>
+                                <div class="ng-admin-actions">
+                                    <label class="ng-admin-check"><input type="checkbox" id="ng-adm-log-auto" checked /> Auto-refresh (3s)</label>
+                                    <button type="button" class="ng-admin-btn" id="ng-adm-log-refresh">Refresh</button>
+                                    <button type="button" class="ng-admin-btn danger" id="ng-adm-log-clear">Clear</button>
+                                </div>
+                            </div>
+                            <pre class="ng-admin-console-pre" id="ng-adm-console-pre">Loading server console...</pre>
+                        </div>
+                    </section>
+
+                    <!-- TAB 02: TUNER FM & ANTENNAS -->
+                    <section class="ng-admin-pane" id="adm-pane-tuner">
+                        <div class="ng-admin-card">
+                            <div class="ng-admin-card-hdr">
+                                <span class="ng-admin-card-title">FM TUNER CONNECTION &amp; BAND LIMITS (TEF6686)</span>
+                                <button type="button" class="ng-admin-btn" id="ng-adm-scan-serial-btn">Scan Serial Ports</button>
+                            </div>
+                            <div class="ng-admin-form-grid">
+                                <label class="ng-admin-field">
+                                    <span>Tuner Mode</span>
+                                    <select class="ng-input" id="ng-adm-tuner-mode">
+                                        <option value="serial">USB Serial (TEF6686)</option>
+                                        <option value="xdrd">Network xdrd TCP</option>
+                                        <option value="none">Offline / None</option>
+                                    </select>
+                                </label>
+                                <label class="ng-admin-field">
+                                    <span>Serial Port (detected or manual)</span>
+                                    <select class="ng-input" id="ng-adm-serial-select"></select>
+                                </label>
+                                <label class="ng-admin-field">
+                                    <span>Manual Serial Path (override if needed)</span>
+                                    <input type="text" class="ng-input" id="ng-adm-serial-manual" placeholder="COM4 or /dev/ttyUSB0" />
+                                </label>
+                                <label class="ng-admin-field">
+                                    <span>Baud Rate</span>
+                                    <select class="ng-input" id="ng-adm-baud">
+                                        <option value="115200">115200</option>
+                                        <option value="230400">230400</option>
+                                        <option value="57600">57600</option>
+                                        <option value="38400">38400</option>
+                                        <option value="19200">19200</option>
+                                        <option value="9600">9600</option>
+                                    </select>
+                                </label>
+                                <label class="ng-admin-field">
+                                    <span>xdrd Host</span>
+                                    <input type="text" class="ng-input" id="ng-adm-xdrd-host" placeholder="127.0.0.1" />
+                                </label>
+                                <label class="ng-admin-field">
+                                    <span>xdrd Port</span>
+                                    <input type="number" class="ng-input" id="ng-adm-xdrd-port" min="1" max="65535" />
+                                </label>
+                                <label class="ng-admin-field">
+                                    <span>Default Freq (MHz)</span>
+                                    <input type="number" step="0.01" class="ng-input" id="ng-adm-def-freq" min="64" max="108.5" />
+                                </label>
+                                <label class="ng-admin-field">
+                                    <span>LevelOffset (dB)</span>
+                                    <select class="ng-input" id="ng-adm-level-offset">
+                                        <option value="-7.5">-7.5 dB</option>
+                                        <option value="0">0 dB</option>
+                                        <option value="+5">+5 dB</option>
+                                        <option value="+10">+10 dB</option>
+                                        <option value="+15">+15 dB</option>
+                                    </select>
+                                </label>
+                                <label class="ng-admin-field">
+                                    <span>Lower Band Limit (MHz)</span>
+                                    <input type="number" step="0.1" class="ng-input" id="ng-adm-low-limit" min="64" max="108" />
+                                </label>
+                                <label class="ng-admin-field">
+                                    <span>Upper Band Limit (MHz)</span>
+                                    <input type="number" step="0.1" class="ng-input" id="ng-adm-high-limit" min="64" max="108.5" />
+                                </label>
+                                <label class="ng-admin-field">
+                                    <span>De-emphasis</span>
+                                    <select class="ng-input" id="ng-adm-deemp">
+                                        <option value="500">50 µs (Europe)</option>
+                                        <option value="750">75 µs (Americas)</option>
+                                        <option value="0">0 µs (Off)</option>
+                                    </select>
+                                </label>
+                                <div class="ng-admin-field" style="justify-content:flex-end;">
+                                    <label class="ng-admin-check"><input type="checkbox" id="ng-adm-tuning-limit" /> Enforce Band Limits</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="ng-admin-card">
+                            <div class="ng-admin-card-hdr">
+                                <span class="ng-admin-card-title">ANTENNA SWITCH (UP TO 4 ANTENNAS)</span>
+                                <label class="ng-admin-check"><input type="checkbox" id="ng-adm-ant-enabled" /> Enable Multi-Antenna Switch</label>
+                            </div>
+                            <table class="ng-admin-table">
+                                <thead>
+                                    <tr><th>SLOT</th><th>ON</th><th>NAME</th><th>AZIMUTH (°)</th><th>POL</th></tr>
+                                </thead>
+                                <tbody id="ng-adm-ant-tbody"></tbody>
+                            </table>
+                            <div class="ng-admin-actions">
+                                <button type="button" class="ng-admin-btn primary" id="ng-adm-save-tuner-btn" data-i18n="adm_save">Save &amp; Apply</button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- TAB 03: AUDIO & DAB+ -->
+                    <section class="ng-admin-pane" id="adm-pane-audio">
+                        <div class="ng-admin-card">
+                            <div class="ng-admin-card-hdr">
+                                <span class="ng-admin-card-title">FM AUDIO CAPTURE &amp; ENCODERS (PCM / OPUS / MP3)</span>
+                                <button type="button" class="ng-admin-btn" id="ng-adm-scan-audio-btn">Detect Audio Devices</button>
+                            </div>
+                            <p class="ng-admin-note" id="ng-adm-audio-env">Checking ffmpeg / audio capture...</p>
+                            <div class="ng-admin-form-grid">
+                                <label class="ng-admin-field full">
+                                    <span>Detected Capture Device (Windows DirectShow / Linux ALSA / macOS)</span>
+                                    <select class="ng-input" id="ng-adm-audio-select"></select>
+                                </label>
+                                <label class="ng-admin-field full">
+                                    <span>Manual Capture Device Name (fallback if list is empty)</span>
+                                    <input type="text" class="ng-input" id="ng-adm-audio-manual" placeholder="DirectShow name or plughw:1,0" />
+                                </label>
+                                <label class="ng-admin-field">
+                                    <span>Opus Bitrate (kbps)</span>
+                                    <select class="ng-input" id="ng-adm-opus-br">
+                                        <option value="128">128 kbps</option>
+                                        <option value="192">192 kbps</option>
+                                        <option value="256">256 kbps</option>
+                                        <option value="320">320 kbps</option>
+                                        <option value="384">384 kbps</option>
+                                        <option value="510">510 kbps</option>
+                                    </select>
+                                </label>
+                                <div class="ng-admin-field" style="justify-content:flex-end;">
+                                    <label class="ng-admin-check"><input type="checkbox" id="ng-adm-mp3-fallback" /> Enable MP3 HTTP Fallback (/api/audio/mp3)</label>
+                                </div>
+                            </div>
+                            <div class="ng-admin-actions">
+                                <button type="button" class="ng-admin-btn primary" id="ng-adm-save-audio-btn">Save Audio Config</button>
+                            </div>
+                        </div>
+
+                        <div class="ng-admin-card">
+                            <div class="ng-admin-card-hdr">
+                                <span class="ng-admin-card-title">AUDIO INPUT LEVEL &amp; HARDWARE MIXER (LIVE)</span>
+                                <button type="button" class="ng-admin-btn" id="ng-adm-mixer-refresh-btn">Refresh Mixer</button>
+                            </div>
+                            <div class="ng-adm-vu-live" id="ng-adm-vu-live">
+                                <div class="ng-adm-vu-row">
+                                    <span class="ng-adm-vu-ch">L</span>
+                                    <div class="ng-adm-vu-track"><div class="ng-adm-vu-fill" id="ng-adm-vu-fill-l"></div></div>
+                                    <span class="ng-adm-vu-db" id="ng-adm-vu-db-l">-60.0 dBFS</span>
+                                </div>
+                                <div class="ng-adm-vu-row">
+                                    <span class="ng-adm-vu-ch">R</span>
+                                    <div class="ng-adm-vu-track"><div class="ng-adm-vu-fill" id="ng-adm-vu-fill-r"></div></div>
+                                    <span class="ng-adm-vu-db" id="ng-adm-vu-db-r">-60.0 dBFS</span>
+                                </div>
+                                <div class="ng-adm-vu-meta">
+                                    <span>Ideal peaks: -6 .. -1 dBFS (live, zero audio drop)</span>
+                                    <span class="ng-adm-clip-pill" id="ng-adm-vu-clip">OK</span>
+                                </div>
+                            </div>
+
+                            <div class="ng-admin-form-grid">
+                                <div class="ng-admin-field">
+                                    <div class="ng-adm-slider-hdr">
+                                        <span>TEF6686 Hardware Output (Y0–Y100)</span>
+                                        <strong id="ng-adm-tef-vol-val">100 (0.0 dB)</strong>
+                                    </div>
+                                    <div class="ng-adm-slider-row">
+                                        <input type="range" class="ng-adm-range" id="ng-adm-tef-vol" min="0" max="100" step="1" value="100" />
+                                        <button type="button" class="ng-admin-btn ng-adm-btn-xs" id="ng-adm-tef-vol-reset" title="Reset to 100 (0.0 dB)">0 dB</button>
+                                    </div>
+                                </div>
+                                <div class="ng-admin-field">
+                                    <div class="ng-adm-slider-hdr">
+                                        <span>Digital Input Trim (PCM + Soft-Limiter)</span>
+                                        <strong id="ng-adm-input-gain-val">0.0 dB</strong>
+                                    </div>
+                                    <div class="ng-adm-slider-row">
+                                        <input type="range" class="ng-adm-range" id="ng-adm-input-gain" min="-12" max="18" step="0.5" value="0" />
+                                        <button type="button" class="ng-admin-btn ng-adm-btn-xs" id="ng-adm-input-gain-reset" title="Reset to 0.0 dB">0 dB</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="ng-adm-alsa-box" id="ng-adm-alsa-box">
+                                <p class="ng-admin-note" id="ng-adm-alsa-note">Checking Linux ALSA hardware capture controls...</p>
+                                <div class="ng-admin-form-grid" id="ng-adm-alsa-controls" hidden>
+                                    <label class="ng-admin-field" id="ng-adm-alsa-src-wrap" hidden>
+                                        <span>ALSA Capture Source</span>
+                                        <select class="ng-input" id="ng-adm-alsa-src"></select>
+                                    </label>
+                                    <label class="ng-admin-field" id="ng-adm-alsa-ctrl-wrap" hidden>
+                                        <span>ALSA Capture Control</span>
+                                        <select class="ng-input" id="ng-adm-alsa-ctrl"></select>
+                                    </label>
+                                    <div class="ng-admin-field full" id="ng-adm-alsa-gain-wrap" hidden>
+                                        <div class="ng-adm-slider-hdr">
+                                            <span>ALSA Hardware Capture Gain</span>
+                                            <strong id="ng-adm-alsa-gain-val">0%</strong>
+                                        </div>
+                                        <div class="ng-adm-slider-row">
+                                            <input type="range" class="ng-adm-range" id="ng-adm-alsa-gain" min="0" max="100" step="1" value="50" />
+                                            <label class="ng-admin-check" id="ng-adm-alsa-cap-wrap" style="margin:0;white-space:nowrap;"><input type="checkbox" id="ng-adm-alsa-cap" checked /> Capture ON</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="ng-admin-card">
+                            <div class="ng-admin-card-hdr">
+                                <span class="ng-admin-card-title">DAB+ RECEIVER (AbracaDABra --cli + RTL-SDR)</span>
+                                <button type="button" class="ng-admin-btn" id="ng-adm-scan-dab-btn">Detect RTL-SDR USB</button>
+                            </div>
+                            <p class="ng-admin-note" id="ng-adm-dab-env">Checking AbracaDABra &amp; RTL-SDR...</p>
+                            <div class="ng-admin-form-grid">
+                                <div class="ng-admin-field">
+                                    <label class="ng-admin-check"><input type="checkbox" id="ng-adm-dab-enabled" /> Enable DAB+ Engine on Startup</label>
+                                </div>
+                                <div class="ng-admin-field">
+                                    <label class="ng-admin-check"><input type="checkbox" id="ng-adm-dab-biast" /> Enable +5V Bias-T (requires rtl_biast)</label>
+                                </div>
+                                <label class="ng-admin-field">
+                                    <span>RTL-SDR USB Stick</span>
+                                    <select class="ng-input" id="ng-adm-dab-dev"></select>
+                                </label>
+                                <label class="ng-admin-field">
+                                    <span>AGC Mode</span>
+                                    <select class="ng-input" id="ng-adm-dab-agc">
+                                        <option value="software">Software AGC (Recommended)</option>
+                                        <option value="hardware">RTL2832U Hardware AGC</option>
+                                        <option value="manual">Manual Gain</option>
+                                    </select>
+                                </label>
+                                <label class="ng-admin-field">
+                                    <span>Manual Gain Index (0-28)</span>
+                                    <input type="number" class="ng-input" id="ng-adm-dab-gain" min="0" max="28" />
+                                </label>
+                                <label class="ng-admin-field">
+                                    <span>Custom AbracaDABra Binary Path (optional)</span>
+                                    <input type="text" class="ng-input" id="ng-adm-dab-bin" placeholder="Leave blank for auto ./bin/abracadabra/ or PATH" />
+                                </label>
+                            </div>
+                            <div class="ng-admin-actions">
+                                <button type="button" class="ng-admin-btn primary" id="ng-adm-save-dab-btn">Save DAB+ Config</button>
+                                <button type="button" class="ng-admin-btn" id="ng-adm-dab-start">Start Engine</button>
+                                <button type="button" class="ng-admin-btn" id="ng-adm-dab-stop">Stop Engine</button>
+                                <button type="button" class="ng-admin-btn" id="ng-adm-dab-restart">Restart</button>
+                                <button type="button" class="ng-admin-btn danger" id="ng-adm-dab-clear-cache">Clear Mux Cache</button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- TAB 04: STATION, QTH & LOCAL TX DB -->
+                    <section class="ng-admin-pane" id="adm-pane-station">
+                        <div class="ng-admin-card">
+                            <div class="ng-admin-card-hdr">
+                                <span class="ng-admin-card-title">STATION IDENTITY &amp; QTH LOCATION</span>
+                            </div>
+                            <div class="ng-admin-form-grid">
+                                <label class="ng-admin-field">
+                                    <span>Station Name</span>
+                                    <input type="text" class="ng-input" id="ng-adm-st-name" maxlength="80" />
+                                </label>
+                                <label class="ng-admin-field">
+                                    <span>Timezone (IANA, e.g. UTC or Europe/Berlin)</span>
+                                    <input type="text" class="ng-input" id="ng-adm-st-tz" maxlength="64" />
+                                </label>
+                                <label class="ng-admin-field full">
+                                    <span>Description</span>
+                                    <input type="text" class="ng-input" id="ng-adm-st-desc" maxlength="200" />
+                                </label>
+                                <label class="ng-admin-field">
+                                    <span>QTH Latitude (-90..90)</span>
+                                    <input type="number" step="0.0001" class="ng-input" id="ng-adm-qth-lat" placeholder="e.g. 51.5074" />
+                                </label>
+                                <label class="ng-admin-field">
+                                    <span>QTH Longitude (-180..180)</span>
+                                    <input type="number" step="0.0001" class="ng-input" id="ng-adm-qth-lon" placeholder="e.g. -0.1278" />
+                                </label>
+                                <label class="ng-admin-field">
+                                    <span>Public QTH Privacy</span>
+                                    <select class="ng-input" id="ng-adm-pub-qth">
+                                        <option value="rounded">Rounded (~1 km / 2 decimals)</option>
+                                        <option value="hidden">Hidden (never exposed publicly)</option>
+                                        <option value="exact">Exact (4 decimals)</option>
+                                    </select>
+                                </label>
+                                <label class="ng-admin-field">
+                                    <span>Default UI Language</span>
+                                    <select class="ng-input" id="ng-adm-def-lang">
+                                        <option value="en">English (EN)</option>
+                                        <option value="ro">Romana (RO)</option>
+                                    </select>
+                                </label>
+                                <div class="ng-admin-field full">
+                                    <label class="ng-admin-check"><input type="checkbox" id="ng-adm-feat-np" /> Enable Local Offline RDS Now-Playing Extraction</label>
+                                </div>
+                            </div>
+                            <div class="ng-admin-actions">
+                                <button type="button" class="ng-admin-btn primary" id="ng-adm-save-station-btn" data-i18n="adm_save">Save &amp; Apply</button>
+                            </div>
+                        </div>
+
+                        <div class="ng-admin-card">
+                            <div class="ng-admin-card-hdr">
+                                <span class="ng-admin-card-title">LOCAL TRANSMITTER DATABASE (USER-SUPPLIED JSON / CSV)</span>
+                                <span class="ng-admin-note" id="ng-adm-tx-count">Stored: 0 transmitters</span>
+                            </div>
+                            <p class="ng-admin-note">Import your own transmitter list (JSON array or CSV). Stored locally in <code>data/tx_local.json</code> for offline Haversine distance &amp; azimuth calculation.</p>
+                            <div class="ng-admin-form-grid">
+                                <label class="ng-admin-field">
+                                    <span>Format</span>
+                                    <select class="ng-input" id="ng-adm-tx-format">
+                                        <option value="json">JSON</option>
+                                        <option value="csv">CSV</option>
+                                    </select>
+                                </label>
+                                <label class="ng-admin-field">
+                                    <span>Import Mode</span>
+                                    <select class="ng-input" id="ng-adm-tx-mode">
+                                        <option value="merge">Merge (keep existing + add/update)</option>
+                                        <option value="replace">Replace All</option>
+                                    </select>
+                                </label>
+                                <label class="ng-admin-field full">
+                                    <span>Load from Local File (.json / .csv)</span>
+                                    <input type="file" class="ng-input" id="ng-adm-tx-file" accept=".json,.csv,.txt" />
+                                </label>
+                                <label class="ng-admin-field full">
+                                    <span>TX Payload Preview / Paste</span>
+                                    <textarea class="ng-admin-textarea" id="ng-adm-tx-data" placeholder="Paste JSON array or CSV rows here, or pick a local file above..."></textarea>
+                                </label>
+                            </div>
+                            <div class="ng-admin-actions">
+                                <button type="button" class="ng-admin-btn primary" id="ng-adm-tx-import-btn">Import TX Database</button>
+                                <button type="button" class="ng-admin-btn danger" id="ng-adm-tx-clear-btn">Clear TX Database</button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- TAB 05: SECURITY, TIME LIMIT & USERS / BANLIST -->
+                    <section class="ng-admin-pane" id="adm-pane-security">
+                        <div class="ng-admin-card">
+                            <div class="ng-admin-card-hdr">
+                                <span class="ng-admin-card-title">NETWORK ACCESS &amp; TUNING POLICY</span>
+                            </div>
+                            <div class="ng-admin-form-grid">
+                                <div class="ng-admin-field full">
+                                    <label class="ng-admin-check"><input type="checkbox" id="ng-adm-lan-only" /> LAN-only safe mode (blocks non-private IPs; keep ON unless behind HTTPS reverse proxy)</label>
+                                </div>
+                                <div class="ng-admin-field">
+                                    <label class="ng-admin-check"><input type="checkbox" id="ng-adm-pub-tuner" /> Public Tuner Access (guests can tune)</label>
+                                </div>
+                                <div class="ng-admin-field">
+                                    <label class="ng-admin-check"><input type="checkbox" id="ng-adm-lock-admin" /> Lock Tuning to Admin Only</label>
+                                </div>
+                                <label class="ng-admin-field">
+                                    <span>HTTP Port (1024-65535, applies on next restart)</span>
+                                    <input type="number" class="ng-input" id="ng-adm-http-port" min="1024" max="65535" />
+                                </label>
+                            </div>
+                            <div class="ng-admin-actions">
+                                <button type="button" class="ng-admin-btn primary" id="ng-adm-save-sec-btn">Save Security Policy</button>
+                            </div>
+                        </div>
+
+                        <div class="ng-admin-card">
+                            <div class="ng-admin-card-hdr">
+                                <span class="ng-admin-card-title">VISITOR TIME LIMIT (PER SOCKET IP, ADMIN EXEMPT)</span>
+                            </div>
+                            <div class="ng-admin-form-grid">
+                                <div class="ng-admin-field full">
+                                    <label class="ng-admin-check"><input type="checkbox" id="ng-adm-tl-enabled" /> Enable Visitor Tuning Time Limit</label>
+                                </div>
+                                <label class="ng-admin-field">
+                                    <span>Active Tuning Window (minutes, 1-1440)</span>
+                                    <input type="number" class="ng-input" id="ng-adm-tl-active" min="1" max="1440" />
+                                </label>
+                                <label class="ng-admin-field">
+                                    <span>Cooldown Wait (minutes, 1-1440)</span>
+                                    <input type="number" class="ng-input" id="ng-adm-tl-cool" min="1" max="1440" />
+                                </label>
+                            </div>
+                            <div class="ng-admin-actions">
+                                <button type="button" class="ng-admin-btn primary" id="ng-adm-save-tl-btn">Save Time Limit</button>
+                            </div>
+                        </div>
+
+                        <div class="ng-admin-card">
+                            <div class="ng-admin-card-hdr">
+                                <span class="ng-admin-card-title">TUNE PASSWORD LOCK (GUEST TUNING &amp; SCAN PROTECTION)</span>
+                                <span class="ng-admin-badge" id="ng-adm-tunelock-badge">NOT SET</span>
+                            </div>
+                            <p class="ng-admin-note">When enabled, guests can still listen to FM &amp; DAB+ audio, but tuning and scanning are locked (padlock shown next to frequency) until unlocked with the Tune Password or Admin login. Stored strictly as a scrypt hash in <code>data/config.json</code> and never exposed publicly.</p>
+                            <div class="ng-admin-form-grid">
+                                <div class="ng-admin-field full">
+                                    <label class="ng-admin-check"><input type="checkbox" id="ng-adm-tunelock-enabled" /> Enable Tune Password Lock (lock tuner &amp; scan for guests)</label>
+                                </div>
+                                <label class="ng-admin-field">
+                                    <span>New Tune Password (min 4 chars, leave empty to keep saved)</span>
+                                    <input type="password" class="ng-input" id="ng-adm-tune-pass" autocomplete="new-password" placeholder="Enter new Tune password..." />
+                                </label>
+                                <div class="ng-admin-field" style="justify-content:flex-end;">
+                                    <label class="ng-admin-check"><input type="checkbox" id="ng-adm-tune-pass-clear" /> Remove saved Tune Password &amp; disable lock</label>
+                                </div>
+                            </div>
+                            <div class="ng-admin-actions">
+                                <button type="button" class="ng-admin-btn primary" id="ng-adm-save-tunelock-btn">Save Tune Password &amp; Lock</button>
+                            </div>
+                        </div>
+
+                        <div class="ng-admin-card">
+                            <div class="ng-admin-card-hdr">
+                                <span class="ng-admin-card-title">ADMIN PASSWORD (SCRYPT HASHED)</span>
+                            </div>
+                            <div class="ng-admin-form-grid">
+                                <label class="ng-admin-field">
+                                    <span>Current Admin Password (required)</span>
+                                    <input type="password" class="ng-input" id="ng-adm-cur-pass" autocomplete="current-password" />
+                                </label>
+                                <label class="ng-admin-field">
+                                    <span>New Admin Password (min 8 chars)</span>
+                                    <input type="password" class="ng-input" id="ng-adm-new-admin-pass" autocomplete="new-password" />
+                                </label>
+                            </div>
+                            <div class="ng-admin-actions">
+                                <button type="button" class="ng-admin-btn primary" id="ng-adm-save-pass-btn">Update Admin Password</button>
+                            </div>
+                        </div>
+
+                        <div class="ng-admin-card">
+                            <div class="ng-admin-card-hdr">
+                                <span class="ng-admin-card-title">CONNECTED CLIENTS &amp; IP BANLIST</span>
+                                <button type="button" class="ng-admin-btn" id="ng-adm-clients-refresh">Refresh List</button>
+                            </div>
+                            <table class="ng-admin-table">
+                                <thead>
+                                    <tr><th>IP (SOCKET)</th><th>ROLE</th><th>AUDIO</th><th>UPTIME</th><th>ACTION</th></tr>
+                                </thead>
+                                <tbody id="ng-adm-clients-tbody"></tbody>
+                            </table>
+
+                            <div class="ng-admin-form-grid" style="margin-top:6px;">
+                                <label class="ng-admin-field">
+                                    <span>Ban IP Address (non-loopback)</span>
+                                    <input type="text" class="ng-input" id="ng-adm-ban-ip" placeholder="e.g. 10.0.0.50" />
+                                </label>
+                                <label class="ng-admin-field">
+                                    <span>Reason (optional)</span>
+                                    <input type="text" class="ng-input" id="ng-adm-ban-reason" maxlength="80" placeholder="Tuning spam" />
+                                </label>
+                            </div>
+                            <div class="ng-admin-actions">
+                                <button type="button" class="ng-admin-btn danger" id="ng-adm-ban-btn">Ban IP Now</button>
+                            </div>
+
+                            <table class="ng-admin-table" style="margin-top:6px;">
+                                <thead>
+                                    <tr><th>BANNED IP</th><th>REASON</th><th>DATE</th><th>ACTION</th></tr>
+                                </thead>
+                                <tbody id="ng-adm-banlist-tbody"></tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+
+                <div class="ng-admin-statusbar">
+                    <span id="ng-adm-status-msg">Ready.</span>
+                    <span id="ng-adm-status-self"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="ng-toast-host" id="ng-toast-host"></div>
+
+    <script src="/js/cockpit-spectrum.js"></script>
+    <script src="/js/cockpit-dab.js"></script>
+    <script src="/js/admin-console.js"></script>
+    <script src="/js/cockpit-fm.js"></script>
+</body>
+</html>

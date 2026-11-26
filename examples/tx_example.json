@@ -1,0 +1,38 @@
+[
+  {
+    "freq": 98.0,
+    "pi": "E201",
+    "ps": "DEMO_FM",
+    "station": "Demo Radio One",
+    "city": "Test Hill North",
+    "itu": "ROU",
+    "lat": 45.5000,
+    "lon": 25.0000,
+    "erp": 10.0,
+    "pol": "H"
+  },
+  {
+    "freq": 100.4,
+    "pi": "D203",
+    "ps": "DEMO_202",
+    "station": "Demo Rock Relay",
+    "city": "West Ridge",
+    "itu": "SRB",
+    "lat": 43.7000,
+    "lon": 22.1500,
+    "erp": 24.0,
+    "pol": "V"
+  },
+  {
+    "freq": 102.2,
+    "pi": "EE00",
+    "ps": "DEMO_NAT",
+    "station": "Demo National FM",
+    "city": "Mountain Peak",
+    "itu": "ROU",
+    "lat": 45.4100,
+    "lon": 25.4900,
+    "erp": 100.0,
+    "pol": "H"
+  }
+]

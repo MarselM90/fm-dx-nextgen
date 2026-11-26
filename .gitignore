@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Runtime configuration, secrets, caches & databases (never commit!)
+data/
+bin/
+logs/
+*.log
+*.tmp
+.env
+.env.*
+
+# User custom media assets
+public/logos/custom/*
+!public/logos/custom/.gitkeep
+public/logos/artists_custom/*
+!public/logos/artists_custom/.gitkeep
+
+# OS junk
+.DS_Store
+Thumbs.db

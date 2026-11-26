@@ -1,0 +1,24 @@
+{
+  "name": "fm-dx-nextgen",
+  "version": "0.6.0-beta.2",
+  "description": "FM-DX NextGen (v0.6.0-beta.2) — Standalone cross-platform FM (TEF6686 HW Telemetry) + DAB+ (RTL-SDR/AbracaDABra) Cyber-SDR broadcast & DX webserver",
+  "main": "index.js",
+  "private": true,
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "check": "node --check index.js && node --check src/core/logger.js && node --check src/core/platform.js && node --check src/config/config-store.js && node --check src/security/http-guard.js && node --check src/security/auth.js && node --check src/fm/rds-decoder.js && node --check src/fm/tef-driver.js && node --check src/fm/tx-local.js && node --check src/fm/logo-local.js && node --check src/fm/now-playing-local.js && node --check src/fm/spectrum-store.js && node --check src/audio/alsa-mixer.js && node --check src/audio/ogg-opus-demux.js && node --check src/audio/audio-pipeline.js && node --check src/dab/dab-controller.js && node --check src/features/time-limit.js && node --check src/web/ws-hub.js && node --check src/web/http-server.js && node --check public/js/setup.js && node --check public/js/i18n.js && node --check public/js/opus-decoder.min.js && node --check public/js/audio-dsp.js && node --check public/js/cockpit-spectrum.js && node --check public/js/cockpit-dab.js && node --check public/js/cockpit-fm.js && node --check public/js/admin-console.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "optionalDependencies": {
+    "@barteqcz/rdsparser": "^1.0.2",
+    "ffmpeg-static": "^5.2.0",
+    "serialport": "^12.0.0"
+  },
+  "author": "Marsel90",
+  "license": "GPL-3.0-or-later"
+}
