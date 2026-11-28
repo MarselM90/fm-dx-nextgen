@@ -1,7 +1,7 @@
-{
+﻿{
   "name": "fm-dx-nextgen",
-  "version": "0.6.0-beta.2",
-  "description": "FM-DX NextGen (v0.6.0-beta.2) — Standalone cross-platform FM (TEF6686 HW Telemetry) + DAB+ (RTL-SDR/AbracaDABra) Cyber-SDR broadcast & DX webserver",
+  "version": "0.6.0-beta.3",
+  "description": "FM-DX NextGen (v0.6.0-beta.3) â€” Standalone cross-platform FM (TEF6686 HW Telemetry) + DAB+ (RTL-SDR/AbracaDABra) Cyber-SDR broadcast & DX webserver",
   "main": "index.js",
   "private": true,
   "engines": {

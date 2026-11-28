@@ -1409,15 +1409,31 @@
             if (w) w.hidden = !w.hidden;
         });
 
-        // Hardware Drawer
-        el('ng-dab-hw-drawer-btn')?.addEventListener('click', () => {
+        // Hardware Drawer (Strictly Admin only — completely inactive for guests)
+        el('ng-dab-hw-drawer-btn')?.addEventListener('click', (e) => {
+            if (!isAdmin) {
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
             const dr = el('ng-dab-hw-drawer');
             if (!dr) return;
-            dr.hidden = !dr.hidden;
-            if (!dr.hidden && isAdmin) refreshAdminDevices();
+            const isClosed = dr.hidden || dr.style.display === 'none';
+            if (isClosed) {
+                dr.hidden = false;
+                dr.style.removeProperty('display');
+                refreshAdminDevices();
+            } else {
+                dr.hidden = true;
+                dr.style.setProperty('display', 'none', 'important');
+            }
         });
         el('ng-dab-hw-close')?.addEventListener('click', () => {
-            if (el('ng-dab-hw-drawer')) el('ng-dab-hw-drawer').hidden = true;
+            const dr = el('ng-dab-hw-drawer');
+            if (dr) {
+                dr.hidden = true;
+                dr.style.setProperty('display', 'none', 'important');
+            }
         });
         el('ng-dab-engine-start')?.addEventListener('click', () => runAdminEngineAction('start'));
         el('ng-dab-engine-stop')?.addEventListener('click', () => runAdminEngineAction('stop'));
@@ -1529,10 +1545,28 @@
         loadChannels();
         refreshStatus();
         ensureFallbackPoll();
+        setAdminState(false);
     }
 
     function setAdminState(flag) {
         isAdmin = Boolean(flag);
+        const dr = el('ng-dab-hw-drawer');
+        if (dr && !isAdmin) {
+            dr.hidden = true;
+            dr.style.setProperty('display', 'none', 'important');
+        }
+        const hwBtn = el('ng-dab-hw-drawer-btn');
+        if (hwBtn) {
+            if (isAdmin) {
+                hwBtn.style.pointerEvents = 'auto';
+                hwBtn.style.cursor = 'pointer';
+                hwBtn.title = 'RTL-SDR Hardware & Engine Controls';
+            } else {
+                hwBtn.style.pointerEvents = 'none';
+                hwBtn.style.cursor = 'default';
+                hwBtn.title = 'RTL-SDR Signal & Gain';
+            }
+        }
         if (isAdmin) refreshAdminDevices();
     }
 

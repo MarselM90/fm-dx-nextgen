@@ -20,6 +20,67 @@ try {
 
 const TEF_BW_STEPS_KHZ = [56, 64, 72, 84, 97, 114, 133, 151, 168, 184, 200, 217, 236];
 const SPECTRUM_SCAN_TIMEOUT_MS = 12000;
+const TUNE_CONFIRM_TIMEOUT_MS = 750;
+
+const DSP_LAB_PROFILES = {
+    0: {
+        profile: 0,
+        rfAgcIdx: 0,
+        nbMode: 2,
+        pacsAdjSens: 1000,
+        pacsLowSens: 1000,
+        pacsNominalBw: 236,
+        pacsAttack: 300,
+        pacsModBoost: 950,
+        softMuteMode: 1,
+        highCutMode: 0,
+        highCutOptions: 1,
+        lowCutFix: 0,
+        stHiBlend: true,
+        rdsFirstPi: false
+    },
+    1: {
+        profile: 1,
+        rfAgcIdx: 3,
+        nbMode: 0,
+        pacsAdjSens: 1350,
+        pacsLowSens: 1350,
+        pacsNominalBw: 151,
+        pacsAttack: 150,
+        pacsModBoost: 1280,
+        softMuteMode: 0,
+        highCutMode: 0,
+        highCutOptions: 1,
+        lowCutFix: 0,
+        stHiBlend: true,
+        rdsFirstPi: true
+    },
+    2: {
+        profile: 2,
+        rfAgcIdx: 3,
+        nbMode: 0,
+        pacsAdjSens: 1500,
+        pacsLowSens: 1500,
+        pacsNominalBw: 114,
+        pacsAttack: 100,
+        pacsModBoost: 1330,
+        softMuteMode: 0,
+        highCutMode: 3,
+        highCutOptions: 3,
+        lowCutFix: 0,
+        stHiBlend: false,
+        rdsFirstPi: true
+    }
+};
+
+function mapRfAgcValueToIdx(val) {
+    if (val >= 0 && val <= 3) return val;
+    const dbuv = val > 100 ? Math.round(val / 10) : val;
+    if (dbuv >= 91) return 0; // 92 dBuV
+    if (dbuv >= 88) return 1; // 89 dBuV
+    if (dbuv >= 86) return 2; // 87 dBuV
+    return 3;                 // 84 dBuV
+}
 
 function computeBandwidthKhz(bwSetting, sig, usn, wam, hwBwReport) {
     if (hwBwReport && hwBwReport > 0) {
@@ -173,6 +234,23 @@ function createTefDriver({ configStore, txLocal, logoLocal, nowPlayingLocal, spe
         spectrumScanning: false,
         spectrumTimestamp: initSpec.timestamp || 0,
         spectrumCount: initSpec.count || 0,
+        hwInfo: {
+            detected: false,
+            name: '',
+            version: 0,
+            fmsi: false,
+            patch: '',
+            minKhz: 65000,
+            maxKhz: 108000,
+            caps: 0,
+            hasV205: false,
+            hasFmsi: false,
+            hasRawRds: false
+        },
+        dspLab: {
+            synced: false,
+            ...DSP_LAB_PROFILES[0]
+        },
         updatedAt: Date.now()
     };
 
@@ -184,6 +262,7 @@ function createTefDriver({ configStore, txLocal, logoLocal, nowPlayingLocal, spe
     let reconnectTimer = null;
     let agcPollTimer = null;
     let watchdogTimer = null;
+    let tuneRevertTimer = null;
     let startupTimers = [];
     let lastDataMs = 0;
     let wakeAttempts = 0;
@@ -204,20 +283,32 @@ function createTefDriver({ configStore, txLocal, logoLocal, nowPlayingLocal, spe
 
     function getTuningBoundsKhz() {
         const t = configStore.get().tuner;
+        let minKhz = 64000;
+        let maxKhz = 108500;
         if (t && t.tuningLimit) {
             const minMhz = Number(t.tuningLowerLimit);
             const maxMhz = Number(t.tuningUpperLimit);
-            const minKhz = Number.isFinite(minMhz) ? Math.max(64000, Math.round(minMhz * 1000)) : 87500;
-            const maxKhz = Number.isFinite(maxMhz) ? Math.min(108500, Math.round(maxMhz * 1000)) : 108000;
-            if (minKhz <= maxKhz) return { minKhz, maxKhz };
+            minKhz = Number.isFinite(minMhz) ? Math.max(64000, Math.round(minMhz * 1000)) : 87500;
+            maxKhz = Number.isFinite(maxMhz) ? Math.min(108500, Math.round(maxMhz * 1000)) : 108000;
         }
-        return { minKhz: 64000, maxKhz: 108500 };
+        if (state.hwInfo && state.hwInfo.detected) {
+            const hwMin = Number(state.hwInfo.minKhz);
+            const hwMax = Number(state.hwInfo.maxKhz);
+            if (Number.isFinite(hwMin) && hwMin >= 64000 && hwMin <= 108000) {
+                minKhz = Math.max(minKhz, hwMin);
+            }
+            if (Number.isFinite(hwMax) && hwMax >= 65000 && hwMax <= 108500) {
+                maxKhz = Math.min(maxKhz, hwMax);
+            }
+        }
+        if (minKhz <= maxKhz) return { minKhz, maxKhz };
+        return { minKhz: 65000, maxKhz: 108000 };
     }
 
     function validateCommand(rawCmd) {
         if (typeof rawCmd !== 'string') return { ok: false, reason: 'Invalid command type.' };
         const trimmed = rawCmd.trim();
-        if (!trimmed || trimmed.length > 24 || !/^[\x21-\x7e]{1,24}$/.test(trimmed)) {
+        if (!trimmed || trimmed.length > 32 || !/^[\x21-\x7e]{1,32}$/.test(trimmed)) {
             return { ok: false, reason: 'Malformed command characters.' };
         }
 
@@ -260,8 +351,13 @@ function createTefDriver({ configStore, txLocal, logoLocal, nowPlayingLocal, spe
 
         if ((m = trimmed.match(/^V(\d{1,2})$/))) {
             const att = parseInt(m[1], 10);
-            if (att >= 0 && att <= 48) return { ok: true, kind: 'cmd', cmd: `V${att}` };
-            return { ok: false, reason: 'RF attenuator out of range (0..48).' };
+            if (att < 0 || att > 48) {
+                return { ok: false, reason: 'RF attenuator out of range (0..48).' };
+            }
+            if (att > 0 && state.hwInfo && state.hwInfo.detected && !state.hwInfo.hasV205) {
+                return { ok: false, reason: 'FM Antenna ATT requires TEF6686A /V205 silicon (use RF AGC on V102).' };
+            }
+            return { ok: true, kind: 'cmd', cmd: `V${att}` };
         }
 
         if ((m = trimmed.match(/^Z([0-3])$/))) {
@@ -274,6 +370,58 @@ function createTefDriver({ configStore, txLocal, logoLocal, nowPlayingLocal, spe
                 }
             }
             return { ok: true, kind: 'cmd', cmd: `Z${antIdx}` };
+        }
+
+        // Hardware Identity & DX Profile / RF AGC / Noise Blanker / DSP LAB commands
+        if (trimmed === 'H' || trimmed === 'J' || trimmed === 'Jq') {
+            return { ok: true, kind: 'cmd', cmd: trimmed };
+        }
+        if ((m = trimmed.match(/^A(\d{1,3})$/))) {
+            const v = parseInt(m[1], 10);
+            if ((v >= 0 && v <= 3) || (v >= 83 && v <= 92) || (v >= 830 && v <= 920)) {
+                return { ok: true, kind: 'cmd', cmd: `A${v}` };
+            }
+            return { ok: false, reason: 'RF AGC value out of range (0..3 or 83..92 dBµV).' };
+        }
+        if (/^N[0-3]$/.test(trimmed)) {
+            return { ok: true, kind: 'cmd', cmd: trimmed };
+        }
+        if (/^L[0-2]$/.test(trimmed)) {
+            return { ok: true, kind: 'cmd', cmd: trimmed };
+        }
+        if ((m = trimmed.match(/^Jp(\d{3,4}),(\d{3,4}),(\d{2,3}),(\d{3})$/))) {
+            const adj = parseInt(m[1], 10);
+            const low = parseInt(m[2], 10);
+            const nom = parseInt(m[3], 10);
+            const atk = parseInt(m[4], 10);
+            if (adj < 500 || adj > 1500 || low < 500 || low > 1500 || nom < 56 || nom > 311 || atk < 100 || atk > 400) {
+                return { ok: false, reason: 'PACS Auto-BW parameter out of range.' };
+            }
+            return { ok: true, kind: 'cmd', cmd: `Jp${adj},${low},${nom},${atk}` };
+        }
+        if ((m = trimmed.match(/^Jm(\d{3,4})$/))) {
+            const mod = parseInt(m[1], 10);
+            if (mod >= 400 && mod <= 1330) return { ok: true, kind: 'cmd', cmd: `Jm${mod}` };
+            return { ok: false, reason: 'PACS Mod Boost out of range (400..1330).' };
+        }
+        if (/^Js[0-2]$/.test(trimmed) || /^Jh[0-4]$/.test(trimmed) || /^Jb[01]$/.test(trimmed) || /^Jr[01]$/.test(trimmed)) {
+            return { ok: true, kind: 'cmd', cmd: trimmed };
+        }
+        if (/^Jf[1-3]$/.test(trimmed)) {
+            if (state.hwInfo && state.hwInfo.detected && !state.hwInfo.hasV205) {
+                return { ok: false, reason: 'HighCut filter type (IIR/FIR) requires TEF6686A /V205 silicon.' };
+            }
+            return { ok: true, kind: 'cmd', cmd: trimmed };
+        }
+        if ((m = trimmed.match(/^Jl(\d{1,3})$/))) {
+            const hz = parseInt(m[1], 10);
+            if (hz !== 0 && (hz < 20 || hz > 300)) {
+                return { ok: false, reason: 'LowCut Fix out of range (0 or 20..300 Hz).' };
+            }
+            if (hz > 0 && state.hwInfo && state.hwInfo.detected && !state.hwInfo.hasV205) {
+                return { ok: false, reason: 'LowCut Fix requires TEF6686A /V205 silicon.' };
+            }
+            return { ok: true, kind: 'cmd', cmd: `Jl${hz}` };
         }
 
         if (/^(?:D[0-2]|G[01]{2}|[EIB][01]|F(?:-1|0))$/.test(trimmed)) {
@@ -352,7 +500,9 @@ function createTefDriver({ configStore, txLocal, logoLocal, nowPlayingLocal, spe
             afFlags: { ...state.afFlags },
             eon: Array.isArray(state.eon) ? state.eon.map((e) => ({ ...e })) : [],
             txInfo: state.txInfo ? { ...state.txInfo } : null,
-            nowPlaying: state.nowPlaying ? { ...state.nowPlaying } : null
+            nowPlaying: state.nowPlaying ? { ...state.nowPlaying } : null,
+            hwInfo: state.hwInfo ? { ...state.hwInfo } : null,
+            dspLab: state.dspLab ? { ...state.dspLab } : null
         };
     }
 
@@ -431,7 +581,6 @@ function createTefDriver({ configStore, txLocal, logoLocal, nowPlayingLocal, spe
             writeRaw('Q0', true);
             writeRaw('M0', true);
             writeRaw('B0', true);
-            writeRaw('F-1', true);
             writeRaw(`W${cfg.tuner.defaultBw || '0'}`, true);
             writeRaw(`D${deemphasisToSerialCode(cfg.tuner.deemphasis)}`, true);
             writeRaw('G11', true);
@@ -439,6 +588,8 @@ function createTefDriver({ configStore, txLocal, logoLocal, nowPlayingLocal, spe
             const tefVol = Math.max(0, Math.min(100, parseInt(cfg.tuner.tefVolume !== undefined ? cfg.tuner.tefVolume : 100, 10)));
             writeRaw(`Y${Number.isFinite(tefVol) ? tefVol : 100}`, true);
             writeRaw(`T${targetKhz}`, true);
+            writeRaw('H', true);
+            writeRaw('J', true);
             writeRaw('U', true);
             writeRaw('K', true);
         }, 1000);
@@ -554,6 +705,10 @@ function createTefDriver({ configStore, txLocal, logoLocal, nowPlayingLocal, spe
             const parsedKhz = parseFloat(khzStr);
             if (!isNaN(parsedKhz) && parsedKhz >= 64000 && parsedKhz <= 108500) {
                 const newFreq = (parsedKhz / 1000).toFixed(3);
+                if (tuneRevertTimer) {
+                    clearTimeout(tuneRevertTimer);
+                    tuneRevertTimer = null;
+                }
                 if (awaitingTuneFreq && newFreq === awaitingTuneFreq) awaitingTuneFreq = null;
                 if (newFreq !== lastConfirmedFreq || newFreq !== state.freq) {
                     resetStationMetadata();
@@ -563,6 +718,91 @@ function createTefDriver({ configStore, txLocal, logoLocal, nowPlayingLocal, spe
                     emitState(true);
                     return;
                 }
+            }
+        } else if (line.startsWith('H')) {
+            // Hardware Identity: H<name>,<version>,<fmsi>,<patch>,<minKhz>,<maxKhz>,<caps>
+            const hParts = line.substring(1).trim().split(',');
+            if (hParts.length >= 6) {
+                const hwName = String(hParts[0] || '').trim().slice(0, 32);
+                const hwVer = parseInt(hParts[1], 10) || 0;
+                const hwFmsi = parseInt(hParts[2], 10) === 1;
+                const hwPatch = String(hParts[3] || '').trim().slice(0, 16);
+                const hwMin = parseInt(hParts[4], 10) || 65000;
+                const hwMax = parseInt(hParts[5], 10) || 108000;
+                const hwCaps = parseInt(hParts[6], 10) || 0;
+                const hasV205 = (hwCaps & 1) !== 0 || hwVer >= 200;
+                const hasFmsi = (hwCaps & 2) !== 0 || hwFmsi;
+                const hasRawRds = (hwCaps & 4) !== 0;
+                const firstDetect = !state.hwInfo.detected;
+                state.hwInfo = {
+                    detected: Boolean(hwName),
+                    name: hwName,
+                    version: hwVer,
+                    fmsi: hasFmsi,
+                    patch: hwPatch,
+                    minKhz: hwMin >= 64000 && hwMin <= 108000 ? hwMin : 65000,
+                    maxKhz: hwMax >= 65000 && hwMax <= 108500 ? hwMax : 108000,
+                    caps: hwCaps,
+                    hasV205,
+                    hasFmsi,
+                    hasRawRds
+                };
+                if (firstDetect && logger && hwName) {
+                    logger.info(`[FM Tuner] Hardware detected: ${hwName} (v${hwVer}${hwPatch ? ' ' + hwPatch : ''}, ${(state.hwInfo.minKhz / 1000).toFixed(1)}-${(state.hwInfo.maxKhz / 1000).toFixed(1)} MHz${hasV205 ? ', V205' : ', V102'}${hasRawRds ? ', 18-char RDS' : ''})`);
+                }
+                emitState(true);
+                return;
+            }
+        } else if (line.startsWith('J')) {
+            // DSP LAB full state (14 CSV ints):
+            // J<profile>,<rfAgcIdx>,<nbMode>,<adjSens>,<lowSens>,<nomBwKhz>,<attack>,<modBoost>,<softMuteMode>,<highCutMode>,<highCutOptions>,<lowCutFix>,<stHiBlend>,<rdsFirstPi>
+            const jParts = line.substring(1).trim().split(',');
+            if (jParts.length >= 14) {
+                const nums = jParts.map((s) => parseInt(s, 10));
+                if (nums.slice(0, 14).every((n) => Number.isFinite(n))) {
+                    state.dspLab = {
+                        synced: true,
+                        profile: Math.max(0, Math.min(3, nums[0])),
+                        rfAgcIdx: Math.max(0, Math.min(3, nums[1])),
+                        nbMode: Math.max(0, Math.min(3, nums[2])),
+                        pacsAdjSens: Math.max(500, Math.min(1500, nums[3])),
+                        pacsLowSens: Math.max(500, Math.min(1500, nums[4])),
+                        pacsNominalBw: Math.max(56, Math.min(311, nums[5])),
+                        pacsAttack: Math.max(100, Math.min(400, nums[6])),
+                        pacsModBoost: Math.max(400, Math.min(1330, nums[7])),
+                        softMuteMode: Math.max(0, Math.min(2, nums[8])),
+                        highCutMode: Math.max(0, Math.min(4, nums[9])),
+                        highCutOptions: Math.max(1, Math.min(3, nums[10])),
+                        lowCutFix: nums[11] === 0 ? 0 : Math.max(20, Math.min(300, nums[11])),
+                        stHiBlend: nums[12] !== 0,
+                        rdsFirstPi: nums[13] !== 0
+                    };
+                    emitState(true);
+                    return;
+                }
+            }
+        } else if (line.startsWith('L')) {
+            const prof = parseInt(line.substring(1).trim(), 10);
+            if (prof >= 0 && prof <= 2 && DSP_LAB_PROFILES[prof]) {
+                state.dspLab = { ...state.dspLab, ...DSP_LAB_PROFILES[prof], synced: true };
+                emitState(true);
+                return;
+            }
+        } else if (line.startsWith('A')) {
+            const aVal = parseInt(line.substring(1).trim(), 10);
+            if (Number.isFinite(aVal)) {
+                state.dspLab.rfAgcIdx = mapRfAgcValueToIdx(aVal);
+                state.dspLab.synced = true;
+                emitState(true);
+                return;
+            }
+        } else if (line.startsWith('N')) {
+            const nVal = parseInt(line.substring(1).trim(), 10);
+            if (nVal >= 0 && nVal <= 3) {
+                state.dspLab.nbMode = nVal;
+                state.dspLab.synced = true;
+                emitState(true);
+                return;
             }
         } else if (line.startsWith('Ss') || line.startsWith('Sm') || line.startsWith('SS') || line.startsWith('SM')) {
             const prefix = line.slice(0, 2);
@@ -630,7 +870,7 @@ function createTefDriver({ configStore, txLocal, logoLocal, nowPlayingLocal, spe
             }
             rdsDecoder.decayQuality(state, sigVal);
         } else if (line.startsWith('K')) {
-            // Konrad Mod v2 Extended TEF6686 Hardware Telemetry:
+            // Extended TEF6686 Hardware Telemetry:
             // K<usn_01>,<wam_01>,<offset_01khz>,<bw_khz>,<mod_01>,<softmute_01>,<highcut_01>,<stereo_01>,<sthiblend_01>
             const kParts = line.substring(1).trim().split(',');
             if (kParts.length >= 5) {
@@ -698,7 +938,11 @@ function createTefDriver({ configStore, txLocal, logoLocal, nowPlayingLocal, spe
         } else if (line.startsWith('R')) {
             if (isSpectrumScanning) return;
             if (awaitingTuneFreq && (Date.now() - awaitingTuneSinceMs) < 350) return;
-            rdsDecoder.ingestRdsFrame(line.slice(1), state);
+            const rPayload = line.slice(1);
+            if (rPayload.length >= 18 && !state.hwInfo.hasRawRds) {
+                state.hwInfo.hasRawRds = true;
+            }
+            rdsDecoder.ingestRdsFrame(rPayload, state);
             refreshLocalEnrichments(false);
             if (nowPlayingLocal) nowPlayingLocal.onRdsUpdate(state);
         } else if (line.startsWith('W')) {
@@ -854,6 +1098,11 @@ function createTefDriver({ configStore, txLocal, logoLocal, nowPlayingLocal, spe
 
     function closeActiveTransport() {
         clearStartupTimers();
+        if (tuneRevertTimer) {
+            clearTimeout(tuneRevertTimer);
+            tuneRevertTimer = null;
+        }
+        awaitingTuneFreq = null;
         clearScanState(true, { error: 'Tuner transport closed during spectrum scan.' });
         lineBuffer = '';
         tcpAuthPending = false;
@@ -1049,7 +1298,65 @@ function createTefDriver({ configStore, txLocal, logoLocal, nowPlayingLocal, spe
                 state.freq = newFreq;
                 awaitingTuneFreq = newFreq;
                 awaitingTuneSinceMs = Date.now();
+                if (tuneRevertTimer) clearTimeout(tuneRevertTimer);
+                tuneRevertTimer = setTimeout(() => {
+                    tuneRevertTimer = null;
+                    if (awaitingTuneFreq === newFreq && !isSpectrumScanning && lastConfirmedFreq && lastConfirmedFreq !== state.freq) {
+                        awaitingTuneFreq = null;
+                        state.freq = lastConfirmedFreq;
+                        refreshLocalEnrichments(true);
+                        emitState(true);
+                    }
+                }, TUNE_CONFIRM_TIMEOUT_MS);
+                if (tuneRevertTimer.unref) tuneRevertTimer.unref();
             }
+        } else if (cmdStr.startsWith('L')) {
+            const prof = parseInt(cmdStr.slice(1), 10);
+            if (DSP_LAB_PROFILES[prof]) {
+                state.dspLab = { ...state.dspLab, ...DSP_LAB_PROFILES[prof] };
+            }
+        } else if (cmdStr.startsWith('A')) {
+            const aVal = parseInt(cmdStr.slice(1), 10);
+            if (Number.isFinite(aVal)) {
+                state.dspLab.rfAgcIdx = mapRfAgcValueToIdx(aVal);
+                state.dspLab.profile = 3;
+            }
+        } else if (cmdStr.startsWith('N')) {
+            const nVal = parseInt(cmdStr.slice(1), 10);
+            if (nVal >= 0 && nVal <= 3) {
+                state.dspLab.nbMode = nVal;
+                state.dspLab.profile = 3;
+            }
+        } else if (cmdStr.startsWith('Jp')) {
+            const jp = cmdStr.slice(2).split(',').map((s) => parseInt(s, 10));
+            if (jp.length === 4 && jp.every((n) => Number.isFinite(n))) {
+                state.dspLab.pacsAdjSens = jp[0];
+                state.dspLab.pacsLowSens = jp[1];
+                state.dspLab.pacsNominalBw = jp[2];
+                state.dspLab.pacsAttack = jp[3];
+                state.dspLab.profile = 3;
+            }
+        } else if (cmdStr.startsWith('Jm')) {
+            state.dspLab.pacsModBoost = parseInt(cmdStr.slice(2), 10) || state.dspLab.pacsModBoost;
+            state.dspLab.profile = 3;
+        } else if (cmdStr.startsWith('Js')) {
+            state.dspLab.softMuteMode = parseInt(cmdStr.slice(2), 10) || 0;
+            state.dspLab.profile = 3;
+        } else if (cmdStr.startsWith('Jh')) {
+            state.dspLab.highCutMode = parseInt(cmdStr.slice(2), 10) || 0;
+            state.dspLab.profile = 3;
+        } else if (cmdStr.startsWith('Jf')) {
+            state.dspLab.highCutOptions = parseInt(cmdStr.slice(2), 10) || 1;
+            state.dspLab.profile = 3;
+        } else if (cmdStr.startsWith('Jl')) {
+            state.dspLab.lowCutFix = parseInt(cmdStr.slice(2), 10) || 0;
+            state.dspLab.profile = 3;
+        } else if (cmdStr.startsWith('Jb')) {
+            state.dspLab.stHiBlend = cmdStr.slice(2) === '1';
+            state.dspLab.profile = 3;
+        } else if (cmdStr.startsWith('Jr')) {
+            state.dspLab.rdsFirstPi = cmdStr.slice(2) === '1';
+            state.dspLab.profile = 3;
         } else if (cmdStr.startsWith('W')) {
             state.bw = cmdStr.slice(1);
             state.bwKhz = computeBandwidthKhz(state.bw, state.sig, state.usn, state.wam, 0);

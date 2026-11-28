@@ -77,12 +77,44 @@
         spectrumScanning: false,
         signalUnit: 'dbf',
         minFreq: 87.5,
-        maxFreq: 108.0
+        maxFreq: 108.0,
+        hwInfo: {
+            detected: false,
+            name: '',
+            version: 0,
+            fmsi: false,
+            patch: '',
+            minKhz: 65000,
+            maxKhz: 108000,
+            caps: 0,
+            hasV205: false,
+            hasFmsi: false,
+            hasRawRds: false
+        },
+        dspLab: {
+            synced: false,
+            profile: 0,
+            rfAgcIdx: 0,
+            nbMode: 2,
+            pacsAdjSens: 1000,
+            pacsLowSens: 1000,
+            pacsNominalBw: 236,
+            pacsAttack: 300,
+            pacsModBoost: 950,
+            softMuteMode: 1,
+            highCutMode: 0,
+            highCutOptions: 1,
+            lowCutFix: 0,
+            stHiBlend: true,
+            rdsFirstPi: false
+        }
     };
 
-    // Real-time DX & Audio Analyzer panel state (RF DX / AUDIO FFT / SPLIT VIEW)
+    const PACS_BW_TABLE = [56, 64, 72, 84, 97, 114, 133, 151, 168, 184, 200, 217, 236, 254, 287, 311];
+
+    // Real-time DX & Audio Analyzer panel state (RF DX / AUDIO FFT / SPLIT VIEW / DSP LAB)
     let dxPanelMode = readStorage('ng_dx_panel_mode', 'split');
-    if (!['rf', 'audio', 'split'].includes(dxPanelMode)) dxPanelMode = 'split';
+    if (!['rf', 'audio', 'split', 'lab'].includes(dxPanelMode)) dxPanelMode = 'split';
     const DX_HISTORY_MAX = 240; // 60 seconds @ 4 Hz (250 ms)
     let dxHistory = [];
     let dxLastSampleMs = 0;
@@ -113,6 +145,10 @@
 
     let tuneCb = null;
     let scanCb = null;
+    let cmdCb = null;
+    let labSliderDragging = false;
+    let pacsDebounceTimer = null;
+    let modDebounceTimer = null;
 
     // Spectrum display controls
     let specRbwMode = readStorage('ng_spec_rbw_mode', 'med');
@@ -756,7 +792,7 @@
     // 100% REAL TEF6686 HARDWARE TELEMETRY & 48 kHz STEREO AUDIO ANALYZER
     // =========================================================================
     function setDxPanelMode(mode, persist = true) {
-        if (!['rf', 'audio', 'split'].includes(mode)) return;
+        if (!['rf', 'audio', 'split', 'lab'].includes(mode)) return;
         dxPanelMode = mode;
         if (persist) writeStorage('ng_dx_panel_mode', mode);
 
@@ -766,9 +802,11 @@
         const viewSplit = el('ng-dx-view-split');
         const viewRf = el('ng-dx-view-rf');
         const viewAudio = el('ng-dx-view-audio');
+        const viewLab = el('ng-dx-view-lab');
         if (viewSplit) { viewSplit.hidden = (mode !== 'split'); viewSplit.classList.toggle('active', mode === 'split'); }
         if (viewRf) { viewRf.hidden = (mode !== 'rf'); viewRf.classList.toggle('active', mode === 'rf'); }
         if (viewAudio) { viewAudio.hidden = (mode !== 'audio'); viewAudio.classList.toggle('active', mode === 'audio'); }
+        if (viewLab) { viewLab.hidden = (mode !== 'lab'); viewLab.classList.toggle('active', mode === 'lab'); }
 
         document.querySelectorAll('#ng-dx-mode-tabs .ng-dx-tab').forEach((btn) => {
             const active = btn.getAttribute('data-dx-tab') === mode;
@@ -780,9 +818,11 @@
         if (titleEl) {
             if (mode === 'rf') titleEl.textContent = i18n().t('panel_dx_rf_title');
             else if (mode === 'audio') titleEl.textContent = i18n().t('panel_dx_audio_title');
+            else if (mode === 'lab') titleEl.textContent = i18n().t('panel_dx_lab_title');
             else titleEl.textContent = i18n().t('panel_dx_title');
         }
         updateDxTelemetryDom();
+        updateDspLabDom();
     }
 
     function pushDxHistorySample(nowMs) {
@@ -802,18 +842,162 @@
         }
     }
 
-    function updateDxTelemetryDom() {
-        const hasHw = Boolean(state.hwTelemetry);
-        const badge = el('ng-dx-src-badge');
-        const dot = el('ng-dx-live-dot');
-        if (badge) {
-            if (hasHw) {
-                badge.textContent = dxPanelMode === 'rf' ? 'KONRAD MOD · LIVE' : '100% REAL · TEF6686 + 48kHz';
-                badge.classList.add('is-hw');
-            } else {
-                badge.textContent = 'TEF6686 · STD';
-                badge.classList.remove('is-hw');
+    function formatHardwareChipBadge(hwInfo, hasHw) {
+        if (hwInfo && hwInfo.detected && hwInfo.name) {
+            const rawName = String(hwInfo.name).trim();
+            const baseChip = rawName.split('/')[0] || 'TEF6686';
+            const chipLabel = (baseChip === 'TEF6686' && hwInfo.hasV205) ? 'TEF6686A' : baseChip;
+            const parts = [chipLabel];
+            if (hwInfo.version > 0) parts.push(`V${hwInfo.version}`);
+            if (hwInfo.patch) parts.push(hwInfo.patch);
+            else if (hwInfo.hasFmsi) parts.push('FMSI');
+            return {
+                text: parts.join(' · '),
+                title: `NXP ${rawName}${hwInfo.patch ? ' · ' + hwInfo.patch : ''} · ${(hwInfo.minKhz / 1000).toFixed(1)}–${(hwInfo.maxKhz / 1000).toFixed(1)} MHz${hwInfo.hasV205 ? ' · V205 DSP' : ' · V102'}${hwInfo.hasRawRds ? ' · 18-char RAW RDS' : ''}`,
+                isLive: true
+            };
+        }
+        if (hasHw) {
+            return {
+                text: 'TEF6686 · HW LIVE',
+                title: 'NXP TEF6686 Live Hardware Register Telemetry',
+                isLive: true
+            };
+        }
+        return {
+            text: 'TEF6686 · STD',
+            title: 'Standard TEF6686 Tuner Interface',
+            isLive: false
+        };
+    }
+
+    function setRangeFillPercent(inputEl) {
+        if (!inputEl) return;
+        const min = Number(inputEl.min) || 0;
+        const max = Number(inputEl.max) || 100;
+        const val = Number(inputEl.value);
+        const pct = max > min ? Math.max(0, Math.min(100, ((val - min) / (max - min)) * 100)) : 0;
+        inputEl.style.setProperty('--lab-pct', `${pct.toFixed(1)}%`);
+    }
+
+    function nearestPacsBwIdx(khz) {
+        const target = Number(khz) || 236;
+        let bestIdx = 12;
+        let bestDiff = Infinity;
+        for (let i = 0; i < PACS_BW_TABLE.length; i++) {
+            const d = Math.abs(PACS_BW_TABLE[i] - target);
+            if (d < bestDiff) {
+                bestDiff = d;
+                bestIdx = i;
             }
+        }
+        return bestIdx;
+    }
+
+    function updateDspLabDom() {
+        const lab = state.dspLab || {};
+        const hw = state.hwInfo || {};
+
+        if (!labSliderDragging) {
+            const adjEl = el('ng-lab-adj-range');
+            const lowEl = el('ng-lab-low-range');
+            const bwEl = el('ng-lab-nombw-range');
+            const atkEl = el('ng-lab-atk-range');
+            const modEl = el('ng-lab-mod-range');
+
+            const adj = Math.max(500, Math.min(1500, Number(lab.pacsAdjSens) || 1000));
+            const low = Math.max(500, Math.min(1500, Number(lab.pacsLowSens) || 1000));
+            const bwIdx = nearestPacsBwIdx(lab.pacsNominalBw);
+            const atk = Math.max(100, Math.min(400, Number(lab.pacsAttack) || 300));
+            const mod = Math.max(400, Math.min(1330, Number(lab.pacsModBoost) || 950));
+
+            if (adjEl) { adjEl.value = String(adj); setRangeFillPercent(adjEl); }
+            if (lowEl) { lowEl.value = String(low); setRangeFillPercent(lowEl); }
+            if (bwEl) { bwEl.value = String(bwIdx); setRangeFillPercent(bwEl); }
+            if (atkEl) { atkEl.value = String(atk); setRangeFillPercent(atkEl); }
+            if (modEl) { modEl.value = String(mod); setRangeFillPercent(modEl); }
+
+            if (el('ng-lab-adj-val')) el('ng-lab-adj-val').textContent = String(adj);
+            if (el('ng-lab-low-val')) el('ng-lab-low-val').textContent = String(low);
+            if (el('ng-lab-nombw-val')) el('ng-lab-nombw-val').textContent = `${PACS_BW_TABLE[bwIdx]} kHz`;
+            if (el('ng-lab-atk-val')) el('ng-lab-atk-val').textContent = String(atk);
+            if (el('ng-lab-mod-val')) el('ng-lab-mod-val').textContent = String(mod);
+        }
+
+        const smMode = Math.max(0, Math.min(2, parseInt(lab.softMuteMode, 10) || 0));
+        document.querySelectorAll('#ng-lab-sm-group .ng-lab-pill').forEach((b) => {
+            b.classList.toggle('active', parseInt(b.getAttribute('data-sm'), 10) === smMode);
+        });
+
+        const hcMode = Math.max(0, Math.min(4, parseInt(lab.highCutMode, 10) || 0));
+        document.querySelectorAll('#ng-lab-hc-group .ng-lab-pill').forEach((b) => {
+            b.classList.toggle('active', parseInt(b.getAttribute('data-hc'), 10) === hcMode);
+        });
+
+        const sthbOn = lab.stHiBlend !== false;
+        document.querySelectorAll('#ng-lab-sthb-group .ng-lab-pill').forEach((b) => {
+            const want = b.getAttribute('data-sthb') === '1';
+            b.classList.toggle('active', want === sthbOn);
+        });
+
+        const hasV205 = Boolean(hw.detected && hw.hasV205);
+        const lockEl = el('ng-lab-v205-locked');
+        const v205Box = el('ng-lab-v205-controls');
+        if (lockEl) lockEl.hidden = hasV205;
+        if (v205Box) v205Box.hidden = !hasV205;
+        if (hasV205) {
+            const hcOpt = Math.max(1, Math.min(3, parseInt(lab.highCutOptions, 10) || 1));
+            document.querySelectorAll('#ng-lab-hcopt-group .ng-lab-pill').forEach((b) => {
+                b.classList.toggle('active', parseInt(b.getAttribute('data-hcopt'), 10) === hcOpt);
+            });
+            const lcFix = parseInt(lab.lowCutFix, 10) || 0;
+            const lcSnap = lcFix === 0 ? 0 : (lcFix >= 200 ? 250 : 150);
+            document.querySelectorAll('#ng-lab-lcfix-group .ng-lab-pill').forEach((b) => {
+                b.classList.toggle('active', parseInt(b.getAttribute('data-lcfix'), 10) === lcSnap);
+            });
+        }
+
+        const agcIdx = Math.max(0, Math.min(3, parseInt(lab.rfAgcIdx, 10) || 0));
+        document.querySelectorAll('#ng-lab-agc-group .ng-lab-pill').forEach((b) => {
+            b.classList.toggle('active', parseInt(b.getAttribute('data-agc'), 10) === agcIdx);
+        });
+
+        const nbMode = Math.max(0, Math.min(3, parseInt(lab.nbMode, 10) || 0));
+        document.querySelectorAll('#ng-lab-nb-group .ng-lab-pill').forEach((b) => {
+            b.classList.toggle('active', parseInt(b.getAttribute('data-nb'), 10) === nbMode);
+        });
+
+        const fpBtn = el('ng-lab-firstpi-btn');
+        if (fpBtn) {
+            const on = Boolean(lab.rdsFirstPi);
+            fpBtn.textContent = on ? 'ON' : 'OFF';
+            fpBtn.classList.toggle('active', on);
+        }
+
+        const rawBadge = el('ng-lab-rds-raw-badge');
+        if (rawBadge) {
+            const rawOn = Boolean(hw.hasRawRds);
+            rawBadge.textContent = rawOn ? '18-char RAW' : '16-char STD';
+            rawBadge.classList.toggle('is-active', rawOn);
+        }
+
+        const prof = parseInt(lab.profile, 10);
+        document.querySelectorAll('#ng-lab-preset-group .ng-lab-preset-btn').forEach((b) => {
+            b.classList.toggle('active', parseInt(b.getAttribute('data-prof'), 10) === prof);
+        });
+    }
+
+    function updateDxTelemetryDom() {
+        const hasHw = Boolean(state.hwTelemetry || (state.hwInfo && state.hwInfo.detected));
+        const badge = el('ng-dx-src-badge');
+        const badgeText = el('ng-dx-src-text');
+        const dot = el('ng-dx-live-dot');
+        const chipInfo = formatHardwareChipBadge(state.hwInfo, state.hwTelemetry);
+        if (badge) {
+            if (badgeText) badgeText.textContent = chipInfo.text;
+            else badge.textContent = chipInfo.text;
+            badge.title = chipInfo.title;
+            badge.classList.toggle('is-hw', chipInfo.isLive);
         }
         if (dot) dot.classList.toggle('is-hw', hasHw);
 
@@ -945,24 +1129,38 @@
 
         const rfHcVal = el('ng-dx-rf-hc-val');
         const rfHcBar = el('ng-dx-rf-hc-bar');
-        const rfHcSub = el('ng-dx-rf-hc-sub');
+        const rfHcBtn = el('ng-dx-rf-hc-pill-btn');
         if (rfHcVal) rfHcVal.textContent = hcPct !== null ? `${hcPct}%` : 'N/A';
         if (rfHcBar) rfHcBar.style.width = `${hcPct !== null ? hcPct : 0}%`;
-        if (rfHcSub) {
-            if (hcPct !== null) {
-                const estCornerKhz = (15.0 - (hcPct / 100) * 12.0).toFixed(1);
-                rfHcSub.textContent = `~${estCornerKhz} kHz (-3 dB)`;
-            } else {
-                rfHcSub.textContent = '15 kHz → 3 kHz';
-            }
+        if (rfHcBtn) {
+            const hcMode = Math.max(0, Math.min(4, parseInt(state.dspLab.highCutMode, 10) || 0));
+            const estKhz = hcPct !== null ? (15.0 - (hcPct / 100) * 12.0).toFixed(1) : '15.0';
+            const hcLabels = [
+                `AUTO · ~${estKhz} kHz`,
+                'OFF · 15.0 kHz',
+                'DX · 4.0 kHz',
+                'DX · 3.0 kHz',
+                'VOICE · 2.2 kHz'
+            ];
+            rfHcBtn.textContent = hcLabels[hcMode];
+            rfHcBtn.classList.toggle('is-amber', hcMode >= 2);
+            rfHcBtn.classList.toggle('is-green', hcMode === 1);
+            rfHcBtn.classList.toggle('is-cyan', hcMode === 0);
         }
 
         const rfSmVal = el('ng-dx-rf-sm-val');
         const rfSmBar = el('ng-dx-rf-sm-bar');
-        const rfSmSub = el('ng-dx-rf-sm-sub');
+        const rfSmBtn = el('ng-dx-rf-sm-pill-btn');
         if (rfSmVal) rfSmVal.textContent = smPct !== null ? `${smPct}%` : 'N/A';
         if (rfSmBar) rfSmBar.style.width = `${smPct !== null ? smPct : 0}%`;
-        if (rfSmSub) rfSmSub.textContent = smPct !== null ? (smPct > 0 ? `ATTEN ${smPct}%` : 'OFF') : 'N/A';
+        if (rfSmBtn) {
+            const smMode = Math.max(0, Math.min(2, parseInt(state.dspLab.softMuteMode, 10) || 0));
+            const smLabels = ['OFF · 0 dB', 'DX · 6 dB', 'STD · 20 dB'];
+            rfSmBtn.textContent = smLabels[smMode];
+            rfSmBtn.classList.toggle('is-green', smMode === 0);
+            rfSmBtn.classList.toggle('is-cyan', smMode === 1);
+            rfSmBtn.classList.toggle('is-muted', smMode === 2);
+        }
 
         // Real RDS 2-bit per-block hardware errors (FM cmd 131)
         const rdsSync = el('ng-dx-rf-rds-sync');
@@ -2191,11 +2389,18 @@
             state.rdsErrSeq = seq;
         }
         state.pi = String(d.pi || '');
+        if (d.hwInfo && typeof d.hwInfo === 'object') {
+            state.hwInfo = { ...state.hwInfo, ...d.hwInfo };
+        }
+        if (d.dspLab && typeof d.dspLab === 'object') {
+            state.dspLab = { ...state.dspLab, ...d.dspLab };
+        }
         if (d.spectrumScanning !== undefined) {
             state.spectrumScanning = Boolean(d.spectrumScanning);
             updateToolbarUi();
         }
         updateDxTelemetryDom();
+        updateDspLabDom();
         renderAfAndEon(d);
     }
 
@@ -2238,9 +2443,10 @@
             .catch(() => {});
     }
 
-    function init({ onTune, onScan, signalUnit = 'dbf' } = {}) {
+    function init({ onTune, onScan, onCmd, signalUnit = 'dbf' } = {}) {
         tuneCb = onTune || null;
         scanCb = onScan || null;
+        cmdCb = onCmd || null;
         setSignalUnit(signalUnit);
 
         const rbwBtn = el('ng-spec-rbw-btn');
@@ -2345,6 +2551,189 @@
         document.querySelectorAll('#ng-dx-mode-tabs .ng-dx-tab').forEach((btn) => {
             btn.addEventListener('click', () => {
                 setDxPanelMode(btn.getAttribute('data-dx-tab'), true);
+            });
+        });
+
+        const spDspCard = el('ng-dx-sp-dsp-card');
+        if (spDspCard) {
+            spDspCard.addEventListener('click', () => setDxPanelMode('lab', true));
+        }
+
+        const sendLabCmd = (c) => {
+            if (typeof cmdCb === 'function' && c) cmdCb(c);
+        };
+
+        // RF DX interactive SoftMute & HighCut cards
+        const cycleHighCut = () => {
+            const next = ((parseInt(state.dspLab.highCutMode, 10) || 0) + 1) % 5;
+            state.dspLab.highCutMode = next;
+            state.dspLab.profile = 3;
+            updateDxTelemetryDom();
+            updateDspLabDom();
+            sendLabCmd(`Jh${next}`);
+        };
+        const cycleSoftMute = () => {
+            const next = ((parseInt(state.dspLab.softMuteMode, 10) || 0) + 1) % 3;
+            state.dspLab.softMuteMode = next;
+            state.dspLab.profile = 3;
+            updateDxTelemetryDom();
+            updateDspLabDom();
+            sendLabCmd(`Js${next}`);
+        };
+        if (el('ng-dx-rf-hc-pill-btn')) {
+            el('ng-dx-rf-hc-pill-btn').addEventListener('click', (e) => { e.stopPropagation(); cycleHighCut(); });
+        }
+        if (el('ng-dx-rf-hc-card')) {
+            el('ng-dx-rf-hc-card').addEventListener('click', () => cycleHighCut());
+        }
+        if (el('ng-dx-rf-sm-pill-btn')) {
+            el('ng-dx-rf-sm-pill-btn').addEventListener('click', (e) => { e.stopPropagation(); cycleSoftMute(); });
+        }
+        if (el('ng-dx-rf-sm-card')) {
+            el('ng-dx-rf-sm-card').addEventListener('click', () => cycleSoftMute());
+        }
+
+        // DSP LAB PACS sliders (live readout + debounced command send)
+        const emitPacsCmd = () => {
+            const adj = parseInt(el('ng-lab-adj-range')?.value, 10) || 1000;
+            const low = parseInt(el('ng-lab-low-range')?.value, 10) || 1000;
+            const bwIdx = Math.max(0, Math.min(PACS_BW_TABLE.length - 1, parseInt(el('ng-lab-nombw-range')?.value, 10) || 12));
+            const nom = PACS_BW_TABLE[bwIdx];
+            const atk = parseInt(el('ng-lab-atk-range')?.value, 10) || 300;
+            state.dspLab.pacsAdjSens = adj;
+            state.dspLab.pacsLowSens = low;
+            state.dspLab.pacsNominalBw = nom;
+            state.dspLab.pacsAttack = atk;
+            state.dspLab.profile = 3;
+            if (pacsDebounceTimer) clearTimeout(pacsDebounceTimer);
+            pacsDebounceTimer = setTimeout(() => {
+                pacsDebounceTimer = null;
+                sendLabCmd(`Jp${adj},${low},${nom},${atk}`);
+            }, 130);
+        };
+
+        const bindLabSlider = (rangeId, valId, fmtFn, onChangeFn) => {
+            const inp = el(rangeId);
+            if (!inp) return;
+            setRangeFillPercent(inp);
+            inp.addEventListener('pointerdown', () => { labSliderDragging = true; });
+            inp.addEventListener('pointerup', () => { labSliderDragging = false; });
+            inp.addEventListener('pointercancel', () => { labSliderDragging = false; });
+            inp.addEventListener('blur', () => { labSliderDragging = false; });
+            inp.addEventListener('input', () => {
+                setRangeFillPercent(inp);
+                const valNode = el(valId);
+                if (valNode) valNode.textContent = fmtFn(inp.value);
+                onChangeFn(inp.value);
+            });
+            inp.addEventListener('change', () => {
+                labSliderDragging = false;
+                setRangeFillPercent(inp);
+                const valNode = el(valId);
+                if (valNode) valNode.textContent = fmtFn(inp.value);
+                onChangeFn(inp.value);
+            });
+        };
+
+        bindLabSlider('ng-lab-adj-range', 'ng-lab-adj-val', (v) => String(v), emitPacsCmd);
+        bindLabSlider('ng-lab-low-range', 'ng-lab-low-val', (v) => String(v), emitPacsCmd);
+        bindLabSlider('ng-lab-nombw-range', 'ng-lab-nombw-val', (v) => {
+            const idx = Math.max(0, Math.min(PACS_BW_TABLE.length - 1, parseInt(v, 10) || 0));
+            return `${PACS_BW_TABLE[idx]} kHz`;
+        }, emitPacsCmd);
+        bindLabSlider('ng-lab-atk-range', 'ng-lab-atk-val', (v) => String(v), emitPacsCmd);
+        bindLabSlider('ng-lab-mod-range', 'ng-lab-mod-val', (v) => String(v), (v) => {
+            const mod = parseInt(v, 10) || 950;
+            state.dspLab.pacsModBoost = mod;
+            state.dspLab.profile = 3;
+            if (modDebounceTimer) clearTimeout(modDebounceTimer);
+            modDebounceTimer = setTimeout(() => {
+                modDebounceTimer = null;
+                sendLabCmd(`Jm${mod}`);
+            }, 130);
+        });
+
+        // DSP LAB pill button groups
+        document.querySelectorAll('#ng-lab-sm-group .ng-lab-pill').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const v = parseInt(btn.getAttribute('data-sm'), 10) || 0;
+                state.dspLab.softMuteMode = v;
+                state.dspLab.profile = 3;
+                updateDxTelemetryDom();
+                updateDspLabDom();
+                sendLabCmd(`Js${v}`);
+            });
+        });
+        document.querySelectorAll('#ng-lab-hc-group .ng-lab-pill').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const v = parseInt(btn.getAttribute('data-hc'), 10) || 0;
+                state.dspLab.highCutMode = v;
+                state.dspLab.profile = 3;
+                updateDxTelemetryDom();
+                updateDspLabDom();
+                sendLabCmd(`Jh${v}`);
+            });
+        });
+        document.querySelectorAll('#ng-lab-sthb-group .ng-lab-pill').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const v = btn.getAttribute('data-sthb') === '1' ? 1 : 0;
+                state.dspLab.stHiBlend = v === 1;
+                state.dspLab.profile = 3;
+                updateDspLabDom();
+                sendLabCmd(`Jb${v}`);
+            });
+        });
+        document.querySelectorAll('#ng-lab-hcopt-group .ng-lab-pill').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const v = parseInt(btn.getAttribute('data-hcopt'), 10) || 1;
+                state.dspLab.highCutOptions = v;
+                state.dspLab.profile = 3;
+                updateDspLabDom();
+                sendLabCmd(`Jf${v}`);
+            });
+        });
+        document.querySelectorAll('#ng-lab-lcfix-group .ng-lab-pill').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const v = parseInt(btn.getAttribute('data-lcfix'), 10) || 0;
+                state.dspLab.lowCutFix = v;
+                state.dspLab.profile = 3;
+                updateDspLabDom();
+                sendLabCmd(`Jl${v}`);
+            });
+        });
+        document.querySelectorAll('#ng-lab-agc-group .ng-lab-pill').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const v = parseInt(btn.getAttribute('data-agc'), 10) || 0;
+                state.dspLab.rfAgcIdx = v;
+                state.dspLab.profile = 3;
+                updateDspLabDom();
+                sendLabCmd(`A${v}`);
+            });
+        });
+        document.querySelectorAll('#ng-lab-nb-group .ng-lab-pill').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const v = parseInt(btn.getAttribute('data-nb'), 10) || 0;
+                state.dspLab.nbMode = v;
+                state.dspLab.profile = 3;
+                updateDspLabDom();
+                sendLabCmd(`N${v}`);
+            });
+        });
+        if (el('ng-lab-firstpi-btn')) {
+            el('ng-lab-firstpi-btn').addEventListener('click', () => {
+                const next = state.dspLab.rdsFirstPi ? 0 : 1;
+                state.dspLab.rdsFirstPi = next === 1;
+                state.dspLab.profile = 3;
+                updateDspLabDom();
+                sendLabCmd(`Jr${next}`);
+            });
+        }
+        document.querySelectorAll('#ng-lab-preset-group .ng-lab-preset-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const prof = parseInt(btn.getAttribute('data-prof'), 10) || 0;
+                state.dspLab.profile = prof;
+                updateDspLabDom();
+                sendLabCmd(`L${prof}`);
             });
         });
 

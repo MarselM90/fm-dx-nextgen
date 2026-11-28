@@ -70,6 +70,10 @@ function createDefaultConfig() {
         },
         dab: {
             enabled: false,
+            source: 'local',
+            remoteHost: '127.0.0.1',
+            remotePort: 18088,
+            remoteLabel: 'Auto RTL-SDR (Generic RTL2832U)',
             binaryPath: '',
             deviceSerial: '',
             agcMode: 'software',

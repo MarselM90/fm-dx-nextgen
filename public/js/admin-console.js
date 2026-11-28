@@ -622,11 +622,30 @@
         }
         if (d.current) {
             if (el('ng-adm-dab-enabled')) el('ng-adm-dab-enabled').checked = Boolean(d.current.enabled);
+            const src = d.current.source || 'local';
+            if (el('ng-adm-dab-source')) el('ng-adm-dab-source').value = src;
+            if (el('ng-adm-dab-rhost')) el('ng-adm-dab-rhost').value = d.current.remoteHost || '127.0.0.1';
+            if (el('ng-adm-dab-rport')) el('ng-adm-dab-rport').value = String(d.current.remotePort || 18088);
+            if (el('ng-adm-dab-rlabel')) el('ng-adm-dab-rlabel').value = d.current.remoteLabel || 'Auto RTL-SDR (Generic RTL2832U)';
             if (el('ng-adm-dab-biast')) el('ng-adm-dab-biast').checked = Boolean(d.current.biasT);
             if (el('ng-adm-dab-agc')) el('ng-adm-dab-agc').value = d.current.agcMode || 'software';
             if (el('ng-adm-dab-gain')) el('ng-adm-dab-gain').value = String(d.current.gainIndex !== undefined ? d.current.gainIndex : 8);
             if (el('ng-adm-dab-bin')) el('ng-adm-dab-bin').value = d.current.binaryPath || '';
+            updateDabSourceVisibility();
         }
+    }
+
+    function updateDabSourceVisibility() {
+        const isRemote = el('ng-adm-dab-source')?.value === 'remote';
+        const rFields = el('ng-adm-dab-remote-fields');
+        if (rFields) rFields.style.display = isRemote ? 'grid' : 'none';
+        const localWraps = ['ng-adm-dab-biast-wrap', 'ng-adm-dab-dev-wrap', 'ng-adm-dab-agc-wrap', 'ng-adm-dab-gain-wrap', 'ng-adm-dab-bin-wrap'];
+        localWraps.forEach((id) => {
+            const wrap = el(id);
+            if (wrap) wrap.style.opacity = isRemote ? '0.35' : '1';
+        });
+        const scanBtn = el('ng-adm-scan-dab-btn');
+        if (scanBtn) scanBtn.style.display = isRemote ? 'none' : '';
     }
 
     function updateTuneLockBadge(enabled, hasPass) {
@@ -958,10 +977,15 @@
             await loadDabDevices();
             setStatus('RTL-SDR USB scan complete.');
         });
+        el('ng-adm-dab-source')?.addEventListener('change', updateDabSourceVisibility);
         el('ng-adm-save-dab-btn')?.addEventListener('click', async () => {
             setStatus('Saving DAB+ configuration...');
             const r = await apiJson('/api/admin/dab/config', 'POST', {
                 enabled: Boolean(el('ng-adm-dab-enabled').checked),
+                source: el('ng-adm-dab-source')?.value || 'local',
+                remoteHost: el('ng-adm-dab-rhost')?.value?.trim() || '127.0.0.1',
+                remotePort: Number(el('ng-adm-dab-rport')?.value) || 18088,
+                remoteLabel: el('ng-adm-dab-rlabel')?.value?.trim() || 'Remote AbracaDABra',
                 biasT: Boolean(el('ng-adm-dab-biast').checked),
                 deviceSerial: el('ng-adm-dab-dev').value,
                 agcMode: el('ng-adm-dab-agc').value,

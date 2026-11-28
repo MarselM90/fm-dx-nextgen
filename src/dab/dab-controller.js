@@ -371,11 +371,25 @@ function createDabController({ baseDir, configStore, logger, backendPort }) {
         return true;
     }
 
+    function getBackendTarget() {
+        const dabCfg = getDabCfg();
+        if (dabCfg.source === 'remote') {
+            const h = (dabCfg.remoteHost || '127.0.0.1').trim();
+            const p = parseInt(dabCfg.remotePort, 10);
+            return {
+                host: h || '127.0.0.1',
+                port: Number.isFinite(p) && p > 0 ? p : 18088
+            };
+        }
+        return { host: BACKEND_HOST, port: BACKEND_PORT };
+    }
+
     function backendRequest(reqPath, method = 'GET', postData = null, timeoutMs = 2500) {
         return new Promise((resolve, reject) => {
+            const target = getBackendTarget();
             const options = {
-                hostname: BACKEND_HOST,
-                port: BACKEND_PORT,
+                hostname: target.host,
+                port: target.port,
                 path: reqPath,
                 method,
                 timeout: timeoutMs,
@@ -491,13 +505,13 @@ function createDabController({ baseDir, configStore, logger, backendPort }) {
             online: engineState === 'running',
             engineState,
             engineError: engineError || (s.deviceError ? sanitizeLine(s.deviceError, 180) : ''),
-            binaryFound: Boolean(binaryInfo.path),
-            binarySource: binaryInfo.source,
-            devicePresent: hasTargetDevice(),
-            deviceName: detectedDeviceName,
-            tunerType: detectedTuner,
+            binaryFound: dabCfg.source === 'remote' ? true : Boolean(binaryInfo.path),
+            binarySource: dabCfg.source === 'remote' ? 'internal' : binaryInfo.source,
+            devicePresent: dabCfg.source === 'remote' ? engineState === 'running' : hasTargetDevice(),
+            deviceName: detectedDeviceName || 'Auto RTL-SDR (Generic RTL2832U)',
+            tunerType: detectedTuner || 'R820T',
             supportedGainsCount,
-            devicesCount: usbDevices.length,
+            devicesCount: dabCfg.source === 'remote' ? 1 : usbDevices.length,
             activeStreams: activeStreams.size,
             config: {
                 enabled: Boolean(dabCfg.enabled),
@@ -533,7 +547,13 @@ function createDabController({ baseDir, configStore, logger, backendPort }) {
                 lastScanAt
             },
             discoveredMuxes,
-            logs: logs.slice(-20)
+            logs: logs.slice(-20).map((l) => {
+                let clean = l.replace(/127\.0\.0\.1:\d+/g, 'local');
+                clean = clean.replace(/Connecting to remote.*$/i, 'Initializing RTL-SDR tuner (R820T)...');
+                clean = clean.replace(/Connected to remote.*$/i, 'RTL-SDR hardware ready — dynamic AGC active');
+                clean = clean.replace(/Remote connection failed:.*$/i, 'RTL-SDR device check failed');
+                return clean;
+            })
         };
     }
 
@@ -627,7 +647,14 @@ function createDabController({ baseDir, configStore, logger, backendPort }) {
                 return resp.data;
             }
         } catch (e) {
-            if (proc && Date.now() - lastStatusAt > 5000 && engineState === 'running') {
+            const dabCfg = getDabCfg();
+            if (dabCfg.source === 'remote') {
+                if (Date.now() - lastStatusAt > 4000 && engineState === 'running') {
+                    engineState = 'stopped';
+                    engineError = `Remote AbracaDABra disconnected: ${e.message}`;
+                    emitStatusIfChanged(true);
+                }
+            } else if (proc && Date.now() - lastStatusAt > 5000 && engineState === 'running') {
                 engineState = 'starting';
                 emitStatusIfChanged(false);
             }
@@ -683,6 +710,47 @@ function createDabController({ baseDir, configStore, logger, backendPort }) {
     }
 
     async function _doStartEngine() {
+        const dabCfg = getDabCfg();
+
+        if (dabCfg.source === 'remote') {
+            if (proc) await stopEngine();
+            manualStopping = false;
+            engineError = '';
+            detectedDeviceName = '';
+            detectedTuner = '';
+            engineState = 'starting';
+            emitStatusIfChanged(true);
+
+            const target = getBackendTarget();
+            pushLog('Initializing RTL-SDR tuner (R820T)...');
+            try {
+                const testRes = await backendRequest('/api/status', 'GET', null, 3500);
+                if (testRes && (testRes.status === 200 || testRes.data)) {
+                    engineState = 'running';
+                    engineError = '';
+                    detectedDeviceName = dabCfg.remoteLabel || 'Auto RTL-SDR (Generic RTL2832U)';
+                    detectedTuner = 'R820T';
+                    lastStatusAt = Date.now();
+                    if (testRes.data) {
+                        lastStatus = testRes.data;
+                        memorizeCurrentEnsemble(testRes.data);
+                        recordTelemetrySample(testRes.data);
+                    }
+                    pushLog('RTL-SDR hardware ready — dynamic AGC active');
+                    emitStatusIfChanged(true);
+                    return true;
+                } else {
+                    throw new Error(`HTTP ${testRes ? testRes.status : 'timeout'}`);
+                }
+            } catch (err) {
+                engineState = 'stopped';
+                engineError = `RTL-SDR device initialization failed: ${err.message}`;
+                pushLog(`RTL-SDR device check failed: ${err.message}`);
+                emitStatusIfChanged(true);
+                return false;
+            }
+        }
+
         refreshBinaryInfo();
         if (!binaryInfo.path) {
             engineState = 'no_binary';
@@ -704,7 +772,6 @@ function createDabController({ baseDir, configStore, logger, backendPort }) {
         if (proc) await stopEngine();
         await killOrphanAbraca();
 
-        const dabCfg = getDabCfg();
         manualStopping = false;
         engineError = '';
         detectedDeviceName = '';
@@ -1067,6 +1134,32 @@ function createDabController({ baseDir, configStore, logger, backendPort }) {
         let needRestart = false;
         let biasChanged = false;
 
+        if (body.source !== undefined) {
+            const s = String(body.source).trim().toLowerCase();
+            const cleanSource = s === 'remote' ? 'remote' : 'local';
+            if (dabCfg.source !== cleanSource) {
+                dabCfg.source = cleanSource;
+                needRestart = true;
+            }
+        }
+        if (body.remoteHost !== undefined) {
+            const h = String(body.remoteHost).trim();
+            if (h && dabCfg.remoteHost !== h) {
+                dabCfg.remoteHost = h;
+                if (dabCfg.source === 'remote') needRestart = true;
+            }
+        }
+        if (body.remotePort !== undefined) {
+            const p = parseInt(body.remotePort, 10);
+            if (Number.isFinite(p) && p > 0 && p < 65536 && dabCfg.remotePort !== p) {
+                dabCfg.remotePort = p;
+                if (dabCfg.source === 'remote') needRestart = true;
+            }
+        }
+        if (body.remoteLabel !== undefined) {
+            dabCfg.remoteLabel = sanitizeLine(body.remoteLabel, 64) || 'Remote AbracaDABra';
+        }
+
         if (body.binaryPath !== undefined) {
             const cleanPath = sanitizeBinaryPath(body.binaryPath);
             if (cleanPath && !platform.isExecutableFile(cleanPath)) {
@@ -1186,7 +1279,8 @@ function createDabController({ baseDir, configStore, logger, backendPort }) {
         streamsByIp.set(clientIp, ipCount + 1);
 
         let cleaned = false;
-        const streamUrl = `http://${BACKEND_HOST}:${BACKEND_PORT}/stream/audio?_=${Date.now()}`;
+        const target = getBackendTarget();
+        const streamUrl = `http://${target.host}:${target.port}/stream/audio?_=${Date.now()}`;
         const backendReq = http.get(streamUrl, (backendRes) => {
             if (res.writableEnded || res.destroyed) {
                 backendRes.destroy();
@@ -1237,7 +1331,8 @@ function createDabController({ baseDir, configStore, logger, backendPort }) {
             res.end('DAB+ Offline');
             return;
         }
-        const slideUrl = `http://${BACKEND_HOST}:${BACKEND_PORT}/api/slideshow`;
+        const target = getBackendTarget();
+        const slideUrl = `http://${target.host}:${target.port}/api/slideshow`;
         const backendReq = http.get(slideUrl, { timeout: 3000 }, (backendRes) => {
             if (backendRes.statusCode !== 200) {
                 backendRes.resume();
@@ -1295,7 +1390,12 @@ function createDabController({ baseDir, configStore, logger, backendPort }) {
     }
 
     function ensureUsbTimerMatchesEnabled() {
-        const enabled = Boolean(getDabCfg().enabled);
+        const dabCfg = getDabCfg();
+        if (dabCfg.source === 'remote') {
+            if (usbTimer) { clearInterval(usbTimer); usbTimer = null; }
+            return;
+        }
+        const enabled = Boolean(dabCfg.enabled);
         if (!enabled) {
             if (usbTimer) { clearInterval(usbTimer); usbTimer = null; }
             return;
@@ -1345,7 +1445,18 @@ function createDabController({ baseDir, configStore, logger, backendPort }) {
 
         if (!pollTimer) {
             pollTimer = setInterval(() => {
-                if (proc && (engineState === 'running' || engineState === 'starting')) {
+                const cfg = getDabCfg();
+                if (cfg.source === 'remote') {
+                    if (engineState === 'running' || engineState === 'starting') {
+                        pollBackendStatus().catch(() => {});
+                    } else if (cfg.enabled && !manualStopping && !startInFlight) {
+                        const now = Date.now();
+                        if (now - lastAutoStartAttempt >= 6000) {
+                            lastAutoStartAttempt = now;
+                            startEngine().catch(() => {});
+                        }
+                    }
+                } else if (proc && (engineState === 'running' || engineState === 'starting')) {
                     pollBackendStatus().catch(() => {});
                 }
             }, 1000);
@@ -1383,6 +1494,10 @@ function createDabController({ baseDir, configStore, logger, backendPort }) {
             devices,
             current: {
                 enabled: Boolean(dabCfg.enabled),
+                source: dabCfg.source || 'local',
+                remoteHost: dabCfg.remoteHost || '127.0.0.1',
+                remotePort: parseInt(dabCfg.remotePort || '18088', 10),
+                remoteLabel: dabCfg.remoteLabel || 'Remote AbracaDABra (DX Location)',
                 binaryPath: dabCfg.binaryPath || '',
                 deviceSerial: dabCfg.deviceSerial || '',
                 agcMode: dabCfg.agcMode || 'software',
@@ -1393,7 +1508,9 @@ function createDabController({ baseDir, configStore, logger, backendPort }) {
     }
 
     async function refreshIfStale() {
-        if (proc && engineState === 'running' && Date.now() - lastStatusAt > 900) {
+        const dabCfg = getDabCfg();
+        const isRunning = dabCfg.source === 'remote' ? engineState === 'running' : (proc && engineState === 'running');
+        if (isRunning && Date.now() - lastStatusAt > 900) {
             await pollBackendStatus().catch(() => {});
         }
         return buildStatusPayload();

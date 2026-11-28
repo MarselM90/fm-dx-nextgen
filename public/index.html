@@ -8,8 +8,8 @@
     <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="/favicon.ico?v=ng2" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=ng2" />
     <meta name="theme-color" content="#040a14" />
-    <link rel="stylesheet" href="/css/cockpit.css" />
-    <link rel="stylesheet" href="/css/admin-console.css" />
+    <link rel="stylesheet" href="/css/cockpit.css?v=ng4" />
+    <link rel="stylesheet" href="/css/admin-console.css?v=ng4" />
     <script src="/js/i18n.js"></script>
     <script src="/js/opus-decoder.min.js"></script>
     <script src="/js/audio-dsp.js"></script>
@@ -165,7 +165,13 @@
                             <select class="ng-hw-select ng-hw-ant" id="ng-ant-select" title="RF Antenna Switch">
                                 <option value="0">ANT 1</option>
                             </select>
-                            <select class="ng-hw-select ng-hw-att" id="ng-att-select" title="Manual RF Attenuator (AGC)">
+                            <select class="ng-hw-select ng-hw-agc" id="ng-agc-select" data-i18n-title="agc_select_title" title="TEF6686 RF AGC Threshold (92=STD · 84=Urban DX)">
+                                <option value="0" selected>AGC 92 dB</option>
+                                <option value="1">AGC 89 dB</option>
+                                <option value="2">AGC 87 dB</option>
+                                <option value="3">AGC 84 dB</option>
+                            </select>
+                            <select class="ng-hw-select ng-hw-att" id="ng-att-select" data-i18n-title="att_select_title" title="Manual RF Attenuator (FM requires TEF6686A /V205)">
                                 <option value="0" selected>ATT 0 dB</option>
                                 <option value="6">ATT -6 dB</option>
                                 <option value="12">ATT -12 dB</option>
@@ -294,6 +300,11 @@
                             <button type="button" class="ng-hw-btn ng-hw-green active" id="ng-eq-btn" title="cEQ Filter (Channel Equalizer)">cEQ</button>
                             <button type="button" class="ng-hw-btn ng-hw-green active" id="ng-ims-btn" title="iMS Filter (Multipath Suppression)">iMS</button>
                             <button type="button" class="ng-hw-btn ng-hw-cyan active" id="ng-st-btn" title="Toggle Stereo Auto / Forced Mono">STEREO</button>
+                        </div>
+
+                        <div class="ng-center-dx-group" id="ng-center-dx-group">
+                            <button type="button" class="ng-hw-btn ng-hw-nb" id="ng-nb-btn" data-i18n-title="nb_btn_title" title="FM Noise Blanker (Click: OFF/ON · Right-Click: OFF/LOW/STD/MAX)">NB STD</button>
+                            <button type="button" class="ng-hw-btn ng-hw-dxprof" id="ng-dx-profile-btn" data-i18n-title="dx_prof_btn_title" title="TEF6686 DX Profile Preset (Click: STD → URBAN → EXTREME)">DX: STD</button>
                         </div>
 
                         <div class="ng-offset-capsule ng-offset-inline" id="ng-level-offset-box" title="TEF6686 LevelOffset (-48.0 .. +15.0 dB). Scroll wheel for ±0.5 dB fine adjust.">
@@ -465,8 +476,16 @@
                                 <button type="button" class="ng-dx-tab" data-dx-tab="rf" role="tab" aria-selected="false">RF DX</button>
                                 <button type="button" class="ng-dx-tab" data-dx-tab="audio" role="tab" aria-selected="false">AUDIO FFT</button>
                                 <button type="button" class="ng-dx-tab active" data-dx-tab="split" role="tab" aria-selected="true">SPLIT VIEW</button>
+                                <button type="button" class="ng-dx-tab ng-dx-tab-lab" data-dx-tab="lab" role="tab" aria-selected="false">DSP LAB</button>
                             </div>
-                            <span class="ng-dx-src-badge" id="ng-dx-src-badge" title="Active telemetry source">TEF6686 · LIVE</span>
+                            <span class="ng-dx-src-badge" id="ng-dx-src-badge" title="Detected TEF668x hardware &amp; firmware status">
+                                <svg class="ng-dx-ic-svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="6" y="6" width="12" height="12" rx="2" />
+                                    <rect x="9.5" y="9.5" width="5" height="5" rx="0.5" fill="currentColor" stroke="none" />
+                                    <path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" />
+                                </svg>
+                                <span id="ng-dx-src-text">TEF6686 · STD</span>
+                            </span>
                         </div>
                     </div>
 
@@ -504,7 +523,7 @@
                                 </div>
                                 <div class="ng-dx-mini-sub" id="ng-dx-sp-agc-val">IN 0.0 · FB 0.0 dB</div>
                             </div>
-                            <div class="ng-dx-mini-card" title="TEF6686 Weak-Signal DSP State (FM cmd 134: Stereo Blend / HighCut / SoftMute)">
+                            <div class="ng-dx-mini-card ng-dx-mini-clickable" id="ng-dx-sp-dsp-card" title="TEF6686 Weak-Signal DSP State (Click to open DSP LAB)">
                                 <div class="ng-dx-mini-lbl">DSP ENGINE</div>
                                 <div class="ng-dx-dsp-trio">
                                     <div class="ng-dx-dsp-col"><div class="ng-dx-dsp-vbar"><span class="st" id="ng-dx-sp-st-bar"></span></div><span id="ng-dx-sp-st-lbl">ST --</span></div>
@@ -582,14 +601,14 @@
                                 <div class="ng-dx-dsp-sub">MONO → FULL STEREO</div>
                                 <div class="ng-dx-bar-track"><div class="ng-dx-bar-fill st" id="ng-dx-rf-st-bar"></div></div>
                             </div>
-                            <div class="ng-dx-dsp-card">
+                            <div class="ng-dx-dsp-card ng-dx-dsp-interactive" id="ng-dx-rf-hc-card" data-i18n-title="rf_hc_card_title" title="Click to cycle HighCut mode (AUTO → OFF → 4k → 3k → 2.2k)">
                                 <div class="ng-dx-dsp-top"><span>HIGHCUT DSP</span><strong id="ng-dx-rf-hc-val">N/A</strong></div>
-                                <div class="ng-dx-dsp-sub" id="ng-dx-rf-hc-sub">15 kHz → 3 kHz</div>
+                                <button type="button" class="ng-dx-card-pill hc" id="ng-dx-rf-hc-pill-btn">AUTO · 15k</button>
                                 <div class="ng-dx-bar-track"><div class="ng-dx-bar-fill hc" id="ng-dx-rf-hc-bar"></div></div>
                             </div>
-                            <div class="ng-dx-dsp-card">
+                            <div class="ng-dx-dsp-card ng-dx-dsp-interactive" id="ng-dx-rf-sm-card" data-i18n-title="rf_sm_card_title" title="Click to cycle SoftMute mode (OFF 0 dB → DX 6 dB → STD 20 dB)">
                                 <div class="ng-dx-dsp-top"><span>SOFTMUTE</span><strong id="ng-dx-rf-sm-val">N/A</strong></div>
-                                <div class="ng-dx-dsp-sub" id="ng-dx-rf-sm-sub">OFF</div>
+                                <button type="button" class="ng-dx-card-pill sm" id="ng-dx-rf-sm-pill-btn">DX · 6 dB</button>
                                 <div class="ng-dx-bar-track"><div class="ng-dx-bar-fill sm" id="ng-dx-rf-sm-bar"></div></div>
                             </div>
                             <div class="ng-dx-dsp-card">
@@ -626,6 +645,135 @@
                                     <span class="ng-dx-corr-marker" id="ng-dx-aud-corr-marker"></span>
                                 </div>
                                 <span>+1</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- MODE 4: TEF6686 DSP LAB (EXTREME DX LIVE REGISTER CONTROLS) -->
+                    <div class="ng-dx-view ng-dx-view-lab" id="ng-dx-view-lab" hidden>
+                        <!-- Column 1: PACS Auto-BW Sliders -->
+                        <div class="ng-lab-col">
+                            <div class="ng-lab-col-hdr" data-i18n="lab_col_pacs">PACS AUTO-BW</div>
+                            <div class="ng-lab-sliders">
+                                <label class="ng-lab-slider-row" data-i18n-title="lab_adj_title" title="Adjacent-channel sensitivity (500..1500; higher = tighter skirt rejection)">
+                                    <span class="ng-lab-lbl">Adj Sens</span>
+                                    <input type="range" class="ng-lab-range" id="ng-lab-adj-range" min="500" max="1500" step="50" value="1000" />
+                                    <strong class="ng-lab-val" id="ng-lab-adj-val">1000</strong>
+                                </label>
+                                <label class="ng-lab-slider-row" data-i18n-title="lab_low_title" title="Low-level narrowing sensitivity (500..1500; higher = narrower IF on weak DX)">
+                                    <span class="ng-lab-lbl">Low Sens</span>
+                                    <input type="range" class="ng-lab-range" id="ng-lab-low-range" min="500" max="1500" step="50" value="1000" />
+                                    <strong class="ng-lab-val" id="ng-lab-low-val">1000</strong>
+                                </label>
+                                <label class="ng-lab-slider-row" data-i18n-title="lab_nombw_title" title="Nominal Auto-BW ceiling (56..311 kHz TEF6686 filter table)">
+                                    <span class="ng-lab-lbl">Nominal BW</span>
+                                    <input type="range" class="ng-lab-range" id="ng-lab-nombw-range" min="0" max="15" step="1" value="12" />
+                                    <strong class="ng-lab-val" id="ng-lab-nombw-val">236 kHz</strong>
+                                </label>
+                                <label class="ng-lab-slider-row" data-i18n-title="lab_atk_title" title="Dynamic IF filter attack time (100..400; lower = faster reaction)">
+                                    <span class="ng-lab-lbl">Attack</span>
+                                    <input type="range" class="ng-lab-range" id="ng-lab-atk-range" min="100" max="400" step="25" value="300" />
+                                    <strong class="ng-lab-val" id="ng-lab-atk-val">300</strong>
+                                </label>
+                                <label class="ng-lab-slider-row" data-i18n-title="lab_mod_title" title="FM_Set_Bandwidth_Options Cmd 86 modulation boost (400..1330; 1330 = max narrow tolerance)">
+                                    <span class="ng-lab-lbl">Mod Boost</span>
+                                    <input type="range" class="ng-lab-range" id="ng-lab-mod-range" min="400" max="1330" step="10" value="950" />
+                                    <strong class="ng-lab-val" id="ng-lab-mod-val">950</strong>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Column 2: Weak-Signal DSP -->
+                        <div class="ng-lab-col">
+                            <div class="ng-lab-col-hdr" data-i18n="lab_col_dsp">WEAK-SIGNAL DSP</div>
+                            <div class="ng-lab-group">
+                                <div class="ng-lab-row">
+                                    <span class="ng-lab-key">SOFTMUTE</span>
+                                    <div class="ng-lab-pills ng-lab-pills-3" id="ng-lab-sm-group">
+                                        <button type="button" class="ng-lab-pill is-green" data-sm="0">OFF</button>
+                                        <button type="button" class="ng-lab-pill active" data-sm="1">6dB</button>
+                                        <button type="button" class="ng-lab-pill" data-sm="2">20dB</button>
+                                    </div>
+                                </div>
+                                <div class="ng-lab-row">
+                                    <span class="ng-lab-key">HIGHCUT</span>
+                                    <div class="ng-lab-pills ng-lab-pills-5" id="ng-lab-hc-group">
+                                        <button type="button" class="ng-lab-pill active" data-hc="0">AUTO</button>
+                                        <button type="button" class="ng-lab-pill" data-hc="1">OFF</button>
+                                        <button type="button" class="ng-lab-pill" data-hc="2">4k</button>
+                                        <button type="button" class="ng-lab-pill" data-hc="3">3k</button>
+                                        <button type="button" class="ng-lab-pill" data-hc="4">2.2k</button>
+                                    </div>
+                                </div>
+                                <div class="ng-lab-row">
+                                    <span class="ng-lab-key">StHiBlend</span>
+                                    <div class="ng-lab-pills ng-lab-pills-2" id="ng-lab-sthb-group">
+                                        <button type="button" class="ng-lab-pill is-green active" data-sthb="1">ON</button>
+                                        <button type="button" class="ng-lab-pill" data-sthb="0">OFF</button>
+                                    </div>
+                                </div>
+                                <div class="ng-lab-v205-lock" id="ng-lab-v205-locked" data-i18n-title="lab_v205_lock_title" title="FIR HighCut &amp; LowCut Fix require TEF6686A /V205 silicon (auto-unlocked when V205 is detected)">
+                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <rect x="4" y="11" width="16" height="10" rx="2.5" />
+                                        <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                                    </svg>
+                                    <span data-i18n="lab_v205_only">FIR / LowCut Fix · V205 ONLY</span>
+                                </div>
+                                <div class="ng-lab-v205-box" id="ng-lab-v205-controls" hidden>
+                                    <div class="ng-lab-row">
+                                        <span class="ng-lab-key">HC FLT</span>
+                                        <div class="ng-lab-pills ng-lab-pills-3" id="ng-lab-hcopt-group">
+                                            <button type="button" class="ng-lab-pill active" data-hcopt="1">IIR</button>
+                                            <button type="button" class="ng-lab-pill" data-hcopt="2">DeEmph</button>
+                                            <button type="button" class="ng-lab-pill" data-hcopt="3">FIR</button>
+                                        </div>
+                                    </div>
+                                    <div class="ng-lab-row">
+                                        <span class="ng-lab-key">LOWCUT</span>
+                                        <div class="ng-lab-pills ng-lab-pills-3" id="ng-lab-lcfix-group">
+                                            <button type="button" class="ng-lab-pill active" data-lcfix="0">OFF</button>
+                                            <button type="button" class="ng-lab-pill" data-lcfix="150">150Hz</button>
+                                            <button type="button" class="ng-lab-pill" data-lcfix="250">250Hz</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Column 3: RF Front-End, RDS DX & Quick Presets -->
+                        <div class="ng-lab-col">
+                            <div class="ng-lab-col-hdr" data-i18n="lab_col_rf">RF &amp; RDS DX</div>
+                            <div class="ng-lab-group">
+                                <div class="ng-lab-row">
+                                    <span class="ng-lab-key">RF AGC</span>
+                                    <div class="ng-lab-pills ng-lab-pills-4" id="ng-lab-agc-group">
+                                        <button type="button" class="ng-lab-pill active" data-agc="0">92</button>
+                                        <button type="button" class="ng-lab-pill" data-agc="1">89</button>
+                                        <button type="button" class="ng-lab-pill" data-agc="2">87</button>
+                                        <button type="button" class="ng-lab-pill is-amber" data-agc="3">84</button>
+                                    </div>
+                                </div>
+                                <div class="ng-lab-row">
+                                    <span class="ng-lab-key">NOISE BL.</span>
+                                    <div class="ng-lab-pills ng-lab-pills-4" id="ng-lab-nb-group">
+                                        <button type="button" class="ng-lab-pill" data-nb="0">OFF</button>
+                                        <button type="button" class="ng-lab-pill" data-nb="1">LOW</button>
+                                        <button type="button" class="ng-lab-pill active" data-nb="2">STD</button>
+                                        <button type="button" class="ng-lab-pill" data-nb="3">MAX</button>
+                                    </div>
+                                </div>
+                                <div class="ng-lab-row">
+                                    <span class="ng-lab-key">RDS 1st-PI</span>
+                                    <div class="ng-lab-rds-pair">
+                                        <button type="button" class="ng-lab-pill is-green" id="ng-lab-firstpi-btn">OFF</button>
+                                        <span class="ng-lab-raw-badge" id="ng-lab-rds-raw-badge" title="RDS serial frame format">18-char RAW</span>
+                                    </div>
+                                </div>
+                                <div class="ng-lab-presets" id="ng-lab-preset-group">
+                                    <button type="button" class="ng-lab-preset-btn active" data-prof="0">STD</button>
+                                    <button type="button" class="ng-lab-preset-btn" data-prof="1">URBAN</button>
+                                    <button type="button" class="ng-lab-preset-btn is-extreme" data-prof="2">EXTREME</button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -737,14 +885,14 @@
                             <select class="ng-hw-select" id="ng-dab-device-select" title="Select RTL-SDR USB stick">
                                 <option value="" data-i18n="dab_usb_auto_opt">Auto RTL-SDR</option>
                             </select>
-                            <button type="button" class="ng-hw-btn ng-dab-a-hwtrig" id="ng-dab-hw-drawer-btn" title="RTL-SDR Hardware &amp; Engine Controls">
+                            <div class="ng-hw-btn ng-dab-a-hwtrig ng-dab-readonly" id="ng-dab-hw-drawer-btn" style="pointer-events: none; cursor: default;" title="RTL-SDR AGC &amp; Gain Level">
                                 <span id="ng-dab-agc-badge">SW AGC</span>
                                 <span class="ng-dab-a-hwsep">|</span>
                                 <span id="ng-dab-live-gain">-- dB</span>
-                            </button>
+                            </div>
                         </div>
 
-                        <div class="ng-dab-a-drawer" id="ng-dab-hw-drawer" hidden>
+                        <div class="ng-dab-a-drawer" id="ng-dab-hw-drawer" hidden style="display: none !important;">
                             <div class="ng-dab-a-drawer-hdr">
                                 <span data-i18n="dab_hw_drawer_title">RTL-SDR HARDWARE &amp; ENGINE</span>
                                 <button type="button" class="ng-hdr-btn" id="ng-dab-hw-close">✕</button>
@@ -1344,14 +1492,35 @@
                                 <div class="ng-admin-field">
                                     <label class="ng-admin-check"><input type="checkbox" id="ng-adm-dab-enabled" /> Enable DAB+ Engine on Startup</label>
                                 </div>
-                                <div class="ng-admin-field">
+                                <label class="ng-admin-field">
+                                    <span>DAB+ Source / Mode</span>
+                                    <select class="ng-input" id="ng-adm-dab-source">
+                                        <option value="local">Local USB RTL-SDR (AbracaDABra local)</option>
+                                        <option value="remote">Remote AbracaDABra (SSH Tunnel / Network)</option>
+                                    </select>
+                                </label>
+                                <div id="ng-adm-dab-remote-fields" style="display:none; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; padding: 12px; background: rgba(56, 245, 255, 0.04); border: 1px solid rgba(56, 245, 255, 0.18); border-radius: 6px;">
+                                    <label class="ng-admin-field">
+                                        <span>Remote Backend Host</span>
+                                        <input type="text" class="ng-input" id="ng-adm-dab-rhost" placeholder="127.0.0.1" />
+                                    </label>
+                                    <label class="ng-admin-field">
+                                        <span>Remote Backend Port</span>
+                                        <input type="number" class="ng-input" id="ng-adm-dab-rport" min="1" max="65535" placeholder="18088" />
+                                    </label>
+                                    <label class="ng-admin-field">
+                                        <span>Station Device Label</span>
+                                        <input type="text" class="ng-input" id="ng-adm-dab-rlabel" placeholder="Auto RTL-SDR (Generic RTL2832U)" />
+                                    </label>
+                                </div>
+                                <div class="ng-admin-field" id="ng-adm-dab-biast-wrap">
                                     <label class="ng-admin-check"><input type="checkbox" id="ng-adm-dab-biast" /> Enable +5V Bias-T (requires rtl_biast)</label>
                                 </div>
-                                <label class="ng-admin-field">
+                                <label class="ng-admin-field" id="ng-adm-dab-dev-wrap">
                                     <span>RTL-SDR USB Stick</span>
                                     <select class="ng-input" id="ng-adm-dab-dev"></select>
                                 </label>
-                                <label class="ng-admin-field">
+                                <label class="ng-admin-field" id="ng-adm-dab-agc-wrap">
                                     <span>AGC Mode</span>
                                     <select class="ng-input" id="ng-adm-dab-agc">
                                         <option value="software">Software AGC (Recommended)</option>
@@ -1359,11 +1528,11 @@
                                         <option value="manual">Manual Gain</option>
                                     </select>
                                 </label>
-                                <label class="ng-admin-field">
+                                <label class="ng-admin-field" id="ng-adm-dab-gain-wrap">
                                     <span>Manual Gain Index (0-28)</span>
                                     <input type="number" class="ng-input" id="ng-adm-dab-gain" min="0" max="28" />
                                 </label>
-                                <label class="ng-admin-field">
+                                <label class="ng-admin-field" id="ng-adm-dab-bin-wrap">
                                     <span>Custom AbracaDABra Binary Path (optional)</span>
                                     <input type="text" class="ng-input" id="ng-adm-dab-bin" placeholder="Leave blank for auto ./bin/abracadabra/ or PATH" />
                                 </label>
@@ -1602,9 +1771,9 @@
 
     <div class="ng-toast-host" id="ng-toast-host"></div>
 
-    <script src="/js/cockpit-spectrum.js"></script>
-    <script src="/js/cockpit-dab.js"></script>
-    <script src="/js/admin-console.js"></script>
-    <script src="/js/cockpit-fm.js"></script>
+    <script src="/js/cockpit-spectrum.js?v=ng4"></script>
+    <script src="/js/cockpit-dab.js?v=ng4"></script>
+    <script src="/js/admin-console.js?v=ng4"></script>
+    <script src="/js/cockpit-fm.js?v=ng4"></script>
 </body>
 </html>
