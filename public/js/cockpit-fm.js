@@ -57,9 +57,40 @@
         ms: 0,
         txInfo: null,
         logoUrl: '',
-        nowPlaying: null
+        nowPlaying: null,
+        hwInfo: {
+            detected: false,
+            name: '',
+            version: 0,
+            fmsi: false,
+            patch: '',
+            minKhz: 65000,
+            maxKhz: 108000,
+            caps: 0,
+            hasV205: false,
+            hasFmsi: false,
+            hasRawRds: false
+        },
+        dspLab: {
+            synced: false,
+            profile: 0,
+            rfAgcIdx: 0,
+            nbMode: 2,
+            pacsAdjSens: 1000,
+            pacsLowSens: 1000,
+            pacsNominalBw: 236,
+            pacsAttack: 300,
+            pacsModBoost: 950,
+            softMuteMode: 1,
+            highCutMode: 0,
+            highCutOptions: 1,
+            lowCutFix: 0,
+            stHiBlend: true,
+            rdsFirstPi: false
+        }
     };
     let lastConfirmedTuner = null;
+    let lastActiveNbMode = 2;
 
     // Signal / VU canvas smoothing states (matching original Broadcast Lab feel)
     let signalUnit = readStorage('ng_smeter_unit', 'dbf');
@@ -274,8 +305,8 @@
 
     function convertSignalFromDbf(dbf, unit = signalUnit) {
         const val = Number.isFinite(dbf) ? dbf : 0;
-        if (unit === 'dbuv') return val - 10.875;
-        if (unit === 'dbm') return val - 119.75;
+        if (unit === 'dbuv') return val - 11.25;
+        if (unit === 'dbm') return val - 120.0;
         return val;
     }
 
@@ -1412,6 +1443,20 @@
         if (d.offset !== undefined) tunerState.offset = String(d.offset);
         if (d.ant !== undefined) tunerState.ant = parseInt(d.ant, 10) || 0;
         if (d.rds !== undefined) tunerState.rds = Boolean(d.rds);
+        if (d.hwInfo && typeof d.hwInfo === 'object') {
+            tunerState.hwInfo = { ...tunerState.hwInfo, ...d.hwInfo };
+            if (tunerState.hwInfo.detected && Number.isFinite(Number(tunerState.hwInfo.minKhz))) {
+                const hwMin = Number(tunerState.hwInfo.minKhz);
+                if (hwMin > currentBounds.minKhz && hwMin < currentBounds.maxKhz) {
+                    currentBounds = { ...currentBounds, minKhz: hwMin };
+                    if (window.NextGenSpectrum) window.NextGenSpectrum.setBounds(currentBounds.minKhz, currentBounds.maxKhz);
+                }
+            }
+        }
+        if (d.dspLab && typeof d.dspLab === 'object') {
+            tunerState.dspLab = { ...tunerState.dspLab, ...d.dspLab };
+            if (tunerState.dspLab.nbMode > 0) lastActiveNbMode = tunerState.dspLab.nbMode;
+        }
 
         updateSMeterReadout();
         const snrText = `${tunerState.snr.toFixed(1)} dB`;
@@ -1440,12 +1485,50 @@
         if (antSel && Array.from(antSel.options).some((o) => o.value === String(tunerState.ant))) {
             antSel.value = String(tunerState.ant);
         }
+        const agcSel = el('ng-agc-select');
+        if (agcSel) {
+            const agcIdx = String(Math.max(0, Math.min(3, parseInt(tunerState.dspLab.rfAgcIdx, 10) || 0)));
+            if (Array.from(agcSel.options).some((o) => o.value === agcIdx)) {
+                agcSel.value = agcIdx;
+            }
+            agcSel.classList.toggle('is-dx', Number(agcIdx) > 0);
+        }
         const attSel = el('ng-att-select');
         if (attSel) {
-            const absAtt = String(Math.abs(parseInt(tunerState.att, 10) || 0));
-            if (Array.from(attSel.options).some((o) => o.value === absAtt)) {
-                attSel.value = absAtt;
+            const v102Locked = Boolean(tunerState.hwInfo && tunerState.hwInfo.detected && !tunerState.hwInfo.hasV205);
+            const opt0 = attSel.options[0];
+            if (v102Locked) {
+                if (opt0) opt0.textContent = 'ATT (V205)';
+                attSel.value = '0';
+                attSel.disabled = true;
+                attSel.classList.add('is-v205-locked');
+                attSel.title = i18n().t('att_v205_only_title');
+            } else {
+                if (opt0) opt0.textContent = 'ATT 0 dB';
+                attSel.disabled = false;
+                attSel.classList.remove('is-v205-locked');
+                attSel.title = i18n().t('att_select_title');
+                const absAtt = String(Math.abs(parseInt(tunerState.att, 10) || 0));
+                if (Array.from(attSel.options).some((o) => o.value === absAtt)) {
+                    attSel.value = absAtt;
+                }
             }
+        }
+        const nbBtn = el('ng-nb-btn');
+        if (nbBtn) {
+            const nbMode = Math.max(0, Math.min(3, parseInt(tunerState.dspLab.nbMode, 10) || 0));
+            const nbLabels = ['NB OFF', 'NB LOW', 'NB STD', 'NB MAX'];
+            nbBtn.textContent = nbLabels[nbMode];
+            nbBtn.classList.toggle('active', nbMode > 0);
+            nbBtn.classList.toggle('is-off', nbMode === 0);
+        }
+        const dxProfBtn = el('ng-dx-profile-btn');
+        if (dxProfBtn) {
+            const prof = Math.max(0, Math.min(3, parseInt(tunerState.dspLab.profile, 10) || 0));
+            const profLabels = ['DX: STD', 'DX: URBAN', 'DX: EXTREME', 'DX: CUSTOM'];
+            dxProfBtn.textContent = profLabels[prof];
+            dxProfBtn.classList.remove('is-std', 'is-urban', 'is-extreme', 'is-custom');
+            dxProfBtn.classList.add(prof === 2 ? 'is-extreme' : (prof === 1 ? 'is-urban' : (prof === 3 ? 'is-custom' : 'is-std')));
         }
         const bwSel = el('ng-bw-select');
         if (bwSel && Array.from(bwSel.options).some((o) => o.value === tunerState.bw)) {
@@ -1675,6 +1758,8 @@
             if (!res.ok || !data.ok) {
                 showToast(data.error || `HTTP ${res.status}`, 'warn', 2800);
                 if (lastConfirmedTuner) renderTuner(lastConfirmedTuner, false);
+            } else {
+                setTimeout(() => { refreshInitialState(); }, 80);
             }
         } catch (err) {
             showToast(err.message, 'error', 2800);
@@ -2182,13 +2267,60 @@
             sendTunerCmd(`Z${antIdx}`);
         });
 
+        const agcSel = el('ng-agc-select');
+        if (agcSel) {
+            agcSel.addEventListener('change', () => {
+                const idx = Math.max(0, Math.min(3, parseInt(agcSel.value, 10) || 0));
+                tunerState.dspLab.rfAgcIdx = idx;
+                tunerState.dspLab.profile = 3;
+                agcSel.classList.toggle('is-dx', idx > 0);
+                sendTunerCmd(`A${idx}`);
+            });
+        }
+
         el('ng-att-select').addEventListener('change', () => {
+            if (tunerState.hwInfo && tunerState.hwInfo.detected && !tunerState.hwInfo.hasV205) {
+                el('ng-att-select').value = '0';
+                showToast(i18n().t('att_v205_only_title'), 'warn', 2800);
+                return;
+            }
             const attVal = parseInt(el('ng-att-select').value, 10) || 0;
             tunerState.att = attVal === 0 ? '0' : `-${attVal}`;
             tunerState.rfAgc = attVal;
             renderBwAndAttReadouts();
             sendTunerCmd(`V${attVal}`);
         });
+
+        const nbBtn = el('ng-nb-btn');
+        if (nbBtn) {
+            nbBtn.addEventListener('click', () => {
+                const cur = parseInt(tunerState.dspLab.nbMode, 10) || 0;
+                const next = cur === 0 ? (lastActiveNbMode > 0 ? lastActiveNbMode : 2) : 0;
+                if (next > 0) lastActiveNbMode = next;
+                tunerState.dspLab.nbMode = next;
+                tunerState.dspLab.profile = 3;
+                sendTunerCmd(`N${next}`);
+            });
+            nbBtn.addEventListener('contextmenu', (e) => {
+                e.preventDefault();
+                const cur = parseInt(tunerState.dspLab.nbMode, 10) || 0;
+                const next = (cur + 1) % 4;
+                if (next > 0) lastActiveNbMode = next;
+                tunerState.dspLab.nbMode = next;
+                tunerState.dspLab.profile = 3;
+                sendTunerCmd(`N${next}`);
+            });
+        }
+
+        const dxProfBtn = el('ng-dx-profile-btn');
+        if (dxProfBtn) {
+            dxProfBtn.addEventListener('click', () => {
+                const cur = parseInt(tunerState.dspLab.profile, 10) || 0;
+                const next = cur >= 2 ? 0 : (cur + 1);
+                tunerState.dspLab.profile = next;
+                sendTunerCmd(`L${next}`);
+            });
+        }
 
         el('ng-bw-select').addEventListener('change', () => {
             const val = parseInt(el('ng-bw-select').value, 10);
@@ -2444,6 +2576,7 @@
         window.NextGenSpectrum.init({
             onTune: (mhz) => sendTuneMhz(mhz),
             onScan: () => triggerSpectrumScan(),
+            onCmd: (cmd) => sendTunerCmd(cmd),
             signalUnit
         });
     }

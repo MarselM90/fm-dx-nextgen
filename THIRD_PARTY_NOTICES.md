@@ -1,6 +1,6 @@
 # Third-Party Notices & Attributions
 
-FM-DX // NEXTGEN (`v0.6.0-beta.2`) is licensed under the **GNU General Public License v3.0 (GPL-3.0)** (see `LICENSE`).
+FM-DX // NEXTGEN (`v0.6.0-beta.3`) is licensed under the **GNU General Public License v3.0 (GPL-3.0)** (see `LICENSE`).
 This repository bundles or builds upon the following open-source projects, whose original licenses and copyright notices are preserved:
 
 ---
@@ -46,10 +46,10 @@ All bundled `.woff2` fonts are licensed under the **SIL Open Font License 1.1 (O
 
 ---
 
-## 3. `firmware/FM-DX-Tuner-Konrad-Mod-v2/` — Companion ESP32 TEF6686 Firmware
+## 3. Companion ESP32 TEF668x Firmware (Separate Fork)
+- **Fork Repository:** https://github.com/MarselM90/FM-DX-Tuner
 - **Upstream Project:** `FM-DX-Tuner` by **Konrad Kosmatka** (https://github.com/kkonradpl/FM-DX-Tuner)
-- **Copyright:** Copyright (C) 2023-2025 Konrad Kosmatka (with extended `K` hardware telemetry modifications for FM-DX NextGen by Marsel90, 2026)
-- **License:** GNU General Public License v3.0 or later (`GPL-3.0-or-later`, see `firmware/FM-DX-Tuner-Konrad-Mod-v2/LICENSE`).
+- **License:** GNU General Public License v3.0 or later (`GPL-3.0-or-later`).
 
 ---
 
@@ -58,7 +58,3 @@ All bundled `.woff2` fonts are licensed under the **SIL Open Font License 1.1 (O
 - `serialport` (optional) — MIT License
 - `@barteqcz/rdsparser` (optional) — MIT License
 - `ffmpeg-static` (optional) — installs prebuilt FFmpeg binaries subject to FFmpeg's GPL/LGPL terms
-
-## 5. Release Asset Utility (`esptool.exe` in ESP32 flash ZIP)
-- **Project:** Espressif `esptool` (https://github.com/espressif/esptool)
-- **License:** GNU General Public License v2.0 or later (`GPL-2.0-or-later`)
